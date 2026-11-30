@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gleichungs-Check</title>
-<link rel="stylesheet" href="style.css?v=20261130f">
+<link rel="stylesheet" href="style.css?v=20261130g">
 </head>
 <body>
 <main>
@@ -87,7 +87,7 @@
 </main>
 
 <script src="lib/qrcode.js"></script>
-<script src="aufgaben.js?v=20261130f"></script>
+<script src="aufgaben.js?v=20261130g"></script>
 <script>
 "use strict";
 const VIEWS = ['vHome', 'vPractice', 'vLogin', 'vTest', 'vDone', 'vProof'];
@@ -280,7 +280,7 @@ function renderPractice() {
   $('pCard').querySelectorAll('input').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { P.a = readInputs($('pCard')); practiceCheck(); } }));
   $('pHint').onclick = () => { if (!P.done) $('fb').innerHTML = hintHtml(t); };
 }
-const hintHtml = t => `<div class="fb hint">💡 ${t.hint}${t.parts.some(p => p.weg) ? LANDKARTE : ''}</div>`;
+const hintHtml = t => `<div class="fb hint">💡 ${tippHtml(t.hint)}${t.parts.some(p => p.weg) ? LANDKARTE : ''}</div>`;
 function markParts(root, t, a) {
   const r = partResults(t, a);
   root.querySelectorAll('.part').forEach((el, i) => { el.classList.toggle('pok', r[i] === true); el.classList.toggle('pbad', r[i] === false); });

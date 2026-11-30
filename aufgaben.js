@@ -70,14 +70,18 @@ const op = (n, was = '') => { const z = Math.abs(n) === 1 && was ? '' : fmt(Math
 const U = s => `&nbsp;&nbsp;<span class="um">| ${s}</span>`;    // Umformungsangabe hinter der Zeile
 const Lm = arr => arr.length ? `L = { ${[...arr].sort((a, b) => a - b).map(zf).join(' ; ')} }` : 'L = { }';
 const xi = i => `x<sub>${i}</sub>`;
+/* Tipps: Array = ein Schritt je Zeile (Malte 30.11.2026, wie Kl. 8 Flächen) */
+const tippHtml = h => Array.isArray(h) ? h.map(z => `<div class="tz">${z}</div>`).join('') : h;
 
 /* ---------- Die vier Lösungswege (Landkarte aus II.3c) ---------- */
 const WEGE = ['Wurzel ziehen', 'x ausklammern – Satz vom Nullprodukt', 'binomische Formel rückwärts', 'Ecke ergänzen oder abc-Formel'];
 const ST = c => `<span class="stein ${c}"></span>`;
-const LANDKARTE = `<div class="landkarte"><b>So wählst du den Weg:</b> Erst ordnen – alles auf eine Seite, rechts steht 0. Dann die Steine anschauen:
+const LANDKARTE = `<div class="landkarte"><b>So wählst du den Weg:</b><div>① Ordne: Bring alles auf eine Seite. Rechts steht 0.</div><div>② Schau dir die Steine an:</div>
   <div>${ST('r')}${ST('b')} grüner Stein fehlt → <b>Wurzel ziehen</b> (auch bei „Klammer im Quadrat = Zahl“)</div>
   <div>${ST('r')}${ST('g')} blauer Stein fehlt → <b>x ausklammern – Satz vom Nullprodukt</b></div>
-  <div>${ST('r')}${ST('g')}${ST('b')} alle drei → Ist es eine binomische Formel? Ja → <b>binomische Formel rückwärts</b>. Nein → <b>Ecke ergänzen oder abc-Formel</b></div>
+  <div>${ST('r')}${ST('g')}${ST('b')} alle drei → Ist es eine binomische Formel?</div>
+  <div style="padding-left:2.6em">Ja → <b>binomische Formel rückwärts</b></div>
+  <div style="padding-left:2.6em">Nein → <b>Ecke ergänzen oder abc-Formel</b></div>
   <div class="muted"><small>${ST('r')} rot = x² · ${ST('g')} grün = x allein · ${ST('b')} blau = Zahl allein</small></div></div>`;
 
 /* ---------- Bausteine einer Aufgabe ----------
@@ -117,32 +121,32 @@ const G = {
     let a, k; do { a = R(2, 5); k = R(2, 9); } while (a * k * k > 200);
     const c = a * k * k;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} ${MI} ${c} = 0`), parts: [wahlWeg(0), menge([-k, k])],
-      hint: 'Stelle x² allein: erst die Zahl auf die andere Seite, dann durch die Zahl vor x² teilen. Denk an die negative Lösung.',
+      hint: ['Stelle x² allein.', '① Bring die Zahl auf die andere Seite.', '② Teile durch die Zahl vor x².', '③ Ziehe die Wurzel.', 'Denk an die negative Lösung.'],
       sol: [`${a}${X2('x')} ${MI} ${c} = 0${U('+ ' + c)}`, `${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinGleich() {
     let a, k; do { a = R(2, 6); k = R(2, 9); } while (a * k * k > 250);
     const c = a * k * k;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} = ${c}`), parts: [wahlWeg(0), menge([-k, k])],
-      hint: 'Teile durch die Zahl vor x² und ziehe dann die Wurzel. Denk an die negative Lösung.',
+      hint: ['① Teile durch die Zahl vor x².', '② Ziehe die Wurzel.', 'Denk an die negative Lösung.'],
       sol: [`${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinPlus() {
     const k = R(3, 12), c = R(2, 30);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} + ${c} = ${c + k * k}`), parts: [wahlWeg(0), menge([-k, k])],
-      hint: `Rechne zuerst ${MI} ${c} auf beiden Seiten. Dann die Wurzel ziehen.`,
+      hint: [`① Rechne ${MI}&nbsp;${c} auf beiden Seiten.`, '② Ziehe die Wurzel.', 'Denk an die negative Lösung.'],
       sol: [`${X2('x')} + ${c} = ${c + k * k}${U(MI + ' ' + c)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinKeine() {   // nur Übung
     const a = R(2, 5), k = R(2, 6), c = a * k * k;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} + ${c} = 0`), parts: [wahlWeg(0), menge([])],
-      hint: 'Stelle x² allein. Kann eine Zahl mal sich selbst etwas Negatives ergeben?',
+      hint: ['① Stelle x² allein.', '② Schau auf die rechte Seite: Kann eine Zahl mal sich selbst etwas Negatives ergeben?'],
       sol: [`${a}${X2('x')} + ${c} = 0${U(MI + ' ' + c)}`, `${a}${X2('x')} = ${MI}${c}${U(': ' + a)}`, `${X2('x')} = ${MI}${k * k}`, 'Keine Zahl mal sich selbst ergibt etwas Negatives.', 'L = { }'] });
   },
   reinDez() {   // nur Übung
     const kk = R(2, 9), k = kk / 10, q = kk * kk / 100;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} ${MI} ${fmt(q)} = 0`), parts: [wahlWeg(0), menge([-k, k])],
-      hint: `Welche Zahl mal sich selbst ergibt ${fmt(q)}? Tipp: 0,${kk} · 0,${kk}.`,
+      hint: [`Welche Zahl mal sich selbst ergibt ${fmt(q)}?`, `Probiere 0,${kk}&nbsp;·&nbsp;0,${kk}.`, 'Denk an die negative Lösung.'],
       sol: [`${X2('x')} ${MI} ${fmt(q)} = 0${U('+ ' + fmt(q))}`, `${X2('x')} = ${fmt(q)}`, `Fall 1: x = ${fmt(k)}`, `Fall 2: x = ${MI}${fmt(k)}`, Lm([-k, k])] });
   },
 
@@ -150,26 +154,26 @@ const G = {
   klammerQ() {
     const p = R(1, 6) * sgn(), k = R(2, 9);
     return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> = ${k * k}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
-      hint: `Lass die Klammer stehen und ziehe die Wurzel. Zwei Fälle:<br>${KL(p)} = ${k}<br>${KL(p)} = ${MI}${k}`,
+      hint: ['Lass die Klammer stehen und ziehe die Wurzel.', 'Es gibt zwei Fälle:', `Fall 1: ${KL(p)} = ${k}`, `Fall 2: ${KL(p)} = ${MI}${k}`],
       sol: [`(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
   klammerFaktor() {
     let a, k; do { a = R(2, 4); k = R(2, 8); } while (a * k * k > 200);
     const p = R(1, 5) * sgn();
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a} · (${KL(p)})<sup>2</sup> = ${a * k * k}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
-      hint: `Stelle zuerst die Klammer allein: durch ${a} teilen. Dann die Wurzel ziehen – zwei Fälle.`,
+      hint: [`① Stelle die Klammer allein: Teile durch ${a}.`, '② Ziehe die Wurzel.', '③ Rechne beide Fälle aus.'],
       sol: [`${a} · (${KL(p)})<sup>2</sup> = ${a * k * k}${U(': ' + a)}`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
   klammerPlus() {   // nur Übung
     const p = R(1, 6) * sgn(), k = R(2, 8), c = R(2, 15);
     return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> ${MI} ${c} = ${zf(k * k - c)}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
-      hint: `Stelle zuerst die Klammer allein: + ${c} auf beiden Seiten.`,
+      hint: [`① Stelle die Klammer allein: Rechne +&nbsp;${c} auf beiden Seiten.`, '② Ziehe die Wurzel.', '③ Rechne beide Fälle aus.'],
       sol: [`(${KL(p)})<sup>2</sup> ${MI} ${c} = ${zf(k * k - c)}${U('+ ' + c)}`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
   klammerKeine() {   // nur Übung
     const p = R(1, 6) * sgn(), c = R(5, 15), d = R(1, c - 1);
     return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> + ${c} = ${d}`), parts: [wahlWeg(0), menge([])],
-      hint: `Stelle zuerst die Klammer allein: ${MI} ${c} auf beiden Seiten. Was steht dann rechts?`,
+      hint: [`① Stelle die Klammer allein: Rechne ${MI}&nbsp;${c} auf beiden Seiten.`, '② Schau auf die rechte Seite: Kann ein Quadrat negativ sein?'],
       sol: [`(${KL(p)})<sup>2</sup> + ${c} = ${d}${U(MI + ' ' + c)}`, `(${KL(p)})<sup>2</sup> = ${MI}${c - d}`, 'Ein Quadrat ist nie negativ.', 'L = { }'] });
   },
 
@@ -177,19 +181,19 @@ const G = {
   nullX() {
     const b = R(2, 12) * sgn();
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'])} = 0`), parts: [wahlWeg(1), menge([0, -b])],
-      hint: 'Der blaue Stein fehlt: Klammere x aus und setze dann jeden Faktor einzeln gleich 0.',
+      hint: ['Der blaue Stein fehlt.', '① Klammere x aus.', '② Setze jeden Faktor einzeln gleich 0.'],
       sol: [`${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
   },
   nullGleich() {
     const a = R(2, 5), m = R(2, 9) * sgn(), am = a * m;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} = ${zf(am)}x`), parts: [wahlWeg(1), menge([0, m])],
-      hint: `Bring zuerst alles auf eine Seite. Dann ${a}x ausklammern. Nie durch x teilen – sonst geht x = 0 verloren.`,
+      hint: ['① Bring alles auf eine Seite.', `② Klammere ${a}x aus.`, '③ Setze jeden Faktor einzeln gleich 0.', 'Teile nie durch x – sonst geht x&nbsp;=&nbsp;0 verloren.'],
       sol: [`${a}${X2('x')} = ${zf(am)}x${U(op(am, 'x'))}`, `${poly([a, X2('x')], [-am, 'x'])} = 0`, `${a}x · (${KL(-m)}) = 0`, `Fall 1: ${a}x = 0`, 'x = 0', `Fall 2: ${KL(-m)} = 0${U(op(-m))}`, `x = ${zf(m)}`, Lm([0, m])] });
   },
   nullFaktoren() {   // nur Übung
     let r, s; do { r = R(1, 9) * sgn(); s = R(1, 9) * sgn(); } while (r === s);
     return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(-r)}) · (${KL(-s)}) = 0`), parts: [{ k: 'menge', frage: 'Löse mit dem Satz vom Nullprodukt. Gib die Lösungsmenge an.', ans: [r, s] }],
-      hint: 'Ein Produkt ist 0, wenn ein Faktor 0 ist: Setze jede Klammer einzeln gleich 0.',
+      hint: ['Ein Produkt ist 0, wenn ein Faktor 0 ist.', 'Setze jede Klammer einzeln gleich 0.'],
       sol: [`Fall 1: ${KL(-r)} = 0${U(op(-r))}`, `x = ${zf(r)}`, `Fall 2: ${KL(-s)} = 0${U(op(-s))}`, `x = ${zf(s)}`, Lm([r, s])] });
   },
 
@@ -198,20 +202,20 @@ const G = {
     let p, k; do { p = R(1, 7) * sgn(); k = R(1, 10); } while (k === Math.abs(p));
     const P = Math.abs(p);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = ${k * k}`), parts: [wahlWeg(2), menge([k - p, -k - p])],
-      hint: `Prüfe die binomische Formel: Ist ${p * p} eine Quadratzahl? Ist das Mittelstück 2 · ${P} · x? Dann als Klammer im Quadrat schreiben.`,
+      hint: ['Prüfe, ob links eine binomische Formel steht:', `① Ist ${p * p} eine Quadratzahl?`, `② Ist das Mittelstück 2&nbsp;·&nbsp;${P}&nbsp;·&nbsp;x?`, '③ Wenn ja: Schreib links die Klammer im Quadrat.', '④ Ziehe die Wurzel und rechne beide Fälle aus.'],
       sol: [`Zahl am Ende: ${p * p} = ${P} · ${P}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
   binomNull() {   // nur Übung: eine Lösung
     const p = R(2, 9) * sgn(), P = Math.abs(p);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = 0`), parts: [wahlWeg(2), menge([-p])],
-      hint: 'Als Klammer im Quadrat schreiben. Steht rechts 0, gibt es nur einen Fall.',
+      hint: ['① Schreib links die Klammer im Quadrat.', '② Rechts steht 0. Deshalb gibt es nur einen Fall.'],
       sol: [`Zahl am Ende: ${p * p} = ${P} · ${P}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = 0`, ...zweiFaelle(p, 0), Lm([-p])] });
   },
   binomForm() {   // nur Übung: x² + 6x + 9 − 64 = 0
     let p, k; do { p = R(1, 6) * sgn(); k = R(2, 9); } while (k === Math.abs(p));
     const P = Math.abs(p);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} ${MI} ${k * k} = 0`), parts: [wahlWeg(2), menge([k - p, -k - p])],
-      hint: `Bringe zuerst ${MI} ${k * k} nach rechts. Dann ist links eine binomische Formel.`,
+      hint: [`① Bring ${MI}&nbsp;${k * k} nach rechts.`, '② Jetzt steht links eine binomische Formel.', '③ Schreib sie als Klammer im Quadrat.'],
       sol: [`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} ${MI} ${k * k} = 0${U('+ ' + k * k)}`, `${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = ${k * k}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
 
@@ -221,7 +225,7 @@ const G = {
     const b = -(s + t), q = -s * t, h = b / 2, H = Math.abs(h), R2 = h * h + q, w = Math.sqrt(R2);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'])} = ${q}`), parts: [wahlWeg(3),
       { k: 'num', frage: 'Wenn du die Ecke ergänzt: Welche Zahl ergänzt du und ziehst sie gleich wieder ab?', pre: 'Ecke:', ans: h * h }, menge([s, t])],
-      hint: `Erst alles auf eine Seite (= 0). Die Ecke ist das halbe Mittelstück mal sich selbst: ${H} · ${H}. Ergänze sie und ziehe sie gleich wieder ab.`,
+      hint: ['① Bring alles auf eine Seite. Rechts steht 0.', `② Halbes Mittelstück: ${H}`, `③ Ecke: ${H}&nbsp;·&nbsp;${H}`, '④ Ergänze die Ecke und ziehe sie gleich wieder ab.'],
       sol: [`${poly([1, X2('x')], [b, 'x'])} = ${q}${U(MI + ' ' + q)}`, `${poly([1, X2('x')], [b, 'x'], [-q, ''])} = 0`, `halbes Mittelstück: ${H}`, `Ecke: ${H} · ${H} = ${H * H}`,
         `${poly([1, X2('x')], [b, 'x'])} + ${H * H} ${MI} ${H * H} ${MI} ${q} = 0`, `(${KL(h)})<sup>2</sup> ${MI} ${R2} = 0${U('+ ' + R2)}`, `(${KL(h)})<sup>2</sup> = ${R2}`, ...zweiFaelle(h, w), Lm([s, t])] });
   },
@@ -230,7 +234,7 @@ const G = {
     const b = -(s + t), c = s * t, h = b / 2, H = Math.abs(h), R2 = h * h - c, w = Math.sqrt(R2);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3),
       { k: 'num', frage: 'Wenn du die Ecke ergänzt: Welche Zahl ergänzt du und ziehst sie gleich wieder ab?', pre: 'Ecke:', ans: h * h }, menge([s, t])],
-      hint: `Die Ecke ist das halbe Mittelstück mal sich selbst: ${H} · ${H}. Ergänze sie und ziehe sie gleich wieder ab.`,
+      hint: [`① Halbes Mittelstück: ${H}`, `② Ecke: ${H}&nbsp;·&nbsp;${H}`, '③ Ergänze die Ecke und ziehe sie gleich wieder ab.'],
       sol: [`halbes Mittelstück: ${H}`, `Ecke: ${H} · ${H} = ${H * H}`, `${poly([1, X2('x')], [b, 'x'])} + ${H * H} ${MI} ${H * H}${glied(c, '', false)} = 0`,
         `(${KL(h)})<sup>2</sup> ${MI} ${R2} = 0${U('+ ' + R2)}`, `(${KL(h)})<sup>2</sup> = ${R2}`, ...zweiFaelle(h, w), Lm([s, t])] });
   },
@@ -240,27 +244,27 @@ const G = {
     let r, h; do { r = R(1, 6) * sgn(); h = (2 * R(0, 4) + 1) * sgn(); } while (Math.abs(h + 2 * r) > 13 || h + 2 * r === 0);
     const a = 2, b = -(h + 2 * r), c = h * r;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([a, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([r, h / 2])],
-      hint: 'Lies a, b und c ab – das Minus gehört zur Zahl. Rechne zuerst D = b² − 4ac aus. Der Nenner ist 2 · a.',
+      hint: ['① Lies a, b und c ab. Das Minus gehört zur Zahl.', '② Rechne D&nbsp;=&nbsp;b²&nbsp;−&nbsp;4ac aus.', '③ Setze in die abc-Formel ein. Der Nenner ist 2&nbsp;·&nbsp;a.'],
       sol: abcWeg(a, b, c) });
   },
   abcEins() {   // x² + bx + c = 0, b ungerade (Ecke wäre ein Bruch)
     let s, t; do { s = R(1, 9) * sgn(); t = R(1, 9) * sgn(); } while ((s + t) % 2 === 0 || Math.abs(s + t) > 11);
     const b = -(s + t), c = s * t;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([s, t])],
-      hint: 'Alle drei Steine, aber keine binomische Formel. Lies a, b und c ab und rechne zuerst D = b² − 4ac aus.',
+      hint: ['Alle drei Steine, aber keine binomische Formel.', '① Lies a, b und c ab.', '② Rechne D&nbsp;=&nbsp;b²&nbsp;−&nbsp;4ac aus.', '③ Setze in die abc-Formel ein.'],
       sol: abcWeg(1, b, c) });
   },
   abcRund() {   // nur Übung: runden
     let b, c, D; do { b = R(1, 7) * sgn(); c = -R(1, 9); D = b * b - 4 * c; } while (Number.isInteger(Math.sqrt(D)));
     const w = Math.sqrt(D), r = v => Math.round(v * 100) / 100;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([r((-b + w) / 2), r((-b - w) / 2)], true)],
-      hint: 'D ist keine Quadratzahl – nimm den Taschenrechner für √D und runde erst am Schluss.', sol: abcWeg(1, b, c, true) });
+      hint: ['D ist keine Quadratzahl.', 'Nimm den Taschenrechner für √D.', 'Runde erst am Schluss.'], sol: abcWeg(1, b, c, true) });
   },
   abcMinus() {   // nur Übung: a negativ
     let s, t; do { s = R(1, 8) * sgn(); t = R(1, 8) * sgn(); } while (s === t || s + t === 0);
     const b = s + t, c = -s * t;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([-1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([s, t])],
-      hint: 'Hier ist a = −1. Der Nenner 2 · a ist dann −2.', sol: abcWeg(-1, b, c) });
+      hint: ['Hier ist a&nbsp;=&nbsp;−1.', 'Der Nenner 2&nbsp;·&nbsp;a ist dann −2.'], sol: abcWeg(-1, b, c) });
   },
 
   /* ===== II.3b Anzahl der Lösungen ===== */
@@ -272,7 +276,7 @@ const G = {
     const D = b * b - 4 * a * c, n = D > 0 ? 2 : D === 0 ? 1 : 0;
     return TQ({ title: 'Wie viele Lösungen hat die Gleichung?', q: big(`${poly([a, X2('x')], [b, 'x'], [c, ''])} = 0`),
       parts: [{ k: 'num', frage: 'Berechne die Diskriminante.', pre: 'D =', ans: D }, { k: 'anzahl', frage: 'Wie viele Lösungen gibt es?', ans: n }],
-      hint: 'Lies a, b und c ab und rechne D = b² − 4ac. D positiv: zwei Lösungen. D = 0: eine. D negativ: keine.',
+      hint: ['① Lies a, b und c ab.', '② Rechne D&nbsp;=&nbsp;b²&nbsp;−&nbsp;4ac aus.', 'D positiv → zwei Lösungen', 'D&nbsp;=&nbsp;0 → eine Lösung', 'D negativ → keine Lösung'],
       sol: [...abcWeg(a, b, c).slice(0, 7), D > 0 ? 'D > 0 → zwei Lösungen' : D === 0 ? 'D = 0 → eine Lösung' : 'D < 0 → keine Lösung'] });
   },
 
@@ -280,63 +284,63 @@ const G = {
   ordBinom() {
     const p = R(2, 8) * sgn();
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} + ${p * p} = ${zf(-2 * p)}x`), parts: [wahlWeg(2), menge([-p])],
-      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Prüfe dann, ob es eine binomische Formel ist.',
+      hint: ['① Ordne: Bring alles auf eine Seite. Rechts steht 0.', '② Prüfe, ob es eine binomische Formel ist.'],
       sol: [`${X2('x')} + ${p * p} = ${zf(-2 * p)}x${U(op(-2 * p, 'x'))}`, `${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = 0`, `Mittelstück: 2 · ${Math.abs(p)} · x = ${2 * Math.abs(p)}x ✓`, `(${KL(p)})<sup>2</sup> = 0`, ...zweiFaelle(p, 0), Lm([-p])] });
   },
   ordAbc() {
     let s, t; do { s = R(1, 9) * sgn(); t = R(1, 9) * sgn(); } while (s === t || s + t === 0 || Math.abs(s + t) > 9);
     const b = s + t, c = -s * t;   // x² = bx + c
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} = ${poly([b, 'x'], [c, ''])}`), parts: [wahlWeg(3), menge([s, t])],
-      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Dann die Steine anschauen.',
+      hint: ['① Ordne: Bring alles auf eine Seite. Rechts steht 0.', '② Schau dir die Steine an.'],
       sol: [`${X2('x')} = ${poly([b, 'x'], [c, ''])}${U(op(b, 'x'))}`, `${poly([1, X2('x')], [-b, 'x'])} = ${zf(c)}${U(op(c))}`, `${poly([1, X2('x')], [-b, 'x'], [-c, ''])} = 0`, ...abcWeg(1, -b, -c)] });
   },
   ordNull() {
     let m, n; do { m = R(1, 9) * sgn(); n = R(1, 9) * sgn(); } while (m === n);
     const b = m - n;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [m, 'x'])} = ${glied(n, "x", true)}`), parts: [wahlWeg(1), menge([0, -b])],
-      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Welcher Stein fehlt dann?',
+      hint: ['① Ordne: Bring alles auf eine Seite. Rechts steht 0.', '② Welcher Stein fehlt?'],
       sol: [`${poly([1, X2('x')], [m, 'x'])} = ${glied(n, "x", true)}${U(op(n, 'x'))}`, `${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
   },
   ordWurzel() {   // nur Übung: 3x² + 2 = x² + 20
     let a, k, c; do { a = R(2, 4); k = R(2, 7); c = R(1, 12); } while ((a - 1) * k * k + c > 120);
     const d = (a - 1) * k * k + c;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}`), parts: [wahlWeg(0), menge([-k, k])],
-      hint: 'Bring alle x² auf eine Seite und alle Zahlen auf die andere.',
+      hint: ['① Bring alle x² auf die linke Seite.', '② Bring alle Zahlen auf die rechte Seite.', '③ Stelle x² allein und ziehe die Wurzel.'],
       sol: [`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}${U(MI + ' ' + X2('x'))}`, `${a - 1 === 1 ? '' : a - 1}${X2('x')} + ${c} = ${d}${U(MI + ' ' + c)}`, ...(a - 1 === 1 ? [] : [`${a - 1}${X2('x')} = ${d - c}${U(': ' + (a - 1))}`]), `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   nurWahl() {   // nur Übung: schnell sortieren wie der Stein-Sortierer (ohne Rechnen)
     const g = pick(['reinNull', 'reinGleich', 'reinPlus', 'klammerQ', 'nullX', 'nullGleich', 'binomRueck', 'binomForm', 'ergaenzNull', 'abcEins', 'abcHalb', 'ordBinom', 'ordAbc', 'ordNull']);
     const t = G[g](), w = t.parts[0];
-    const warum = ['Grüner Stein fehlt (oder Klammer im Quadrat = Zahl) → Wurzel ziehen.', 'Blauer Stein fehlt → x ausklammern, Satz vom Nullprodukt.',
-      'Alle drei Steine, und es ist eine binomische Formel (Zahl am Ende = Quadratzahl, Mittelstück passt).', 'Alle drei Steine, aber keine binomische Formel → Ecke ergänzen oder abc-Formel.'][w.ans];
-    return TQ({ title: 'Nur entscheiden – nicht rechnen.', q: t.q, parts: [w], hint: 'Ordne die Gleichung im Kopf: alles auf eine Seite. Welche Steine sind dann da?', sol: [warum] });
+    const warum = [['Grüner Stein fehlt (oder: Klammer im Quadrat = Zahl).', '→ Wurzel ziehen'], ['Blauer Stein fehlt.', '→ x ausklammern, Satz vom Nullprodukt'],
+      ['Alle drei Steine sind da.', 'Die Zahl am Ende ist eine Quadratzahl.', 'Das Mittelstück passt.', '→ binomische Formel rückwärts'], ['Alle drei Steine sind da.', 'Es ist keine binomische Formel.', '→ Ecke ergänzen oder abc-Formel']][w.ans];
+    return TQ({ title: 'Nur entscheiden – nicht rechnen.', q: t.q, parts: [w], hint: ['① Ordne die Gleichung im Kopf: alles auf eine Seite.', '② Welche Steine sind dann da?'], sol: warum });
   },
 
   /* ===== Gleichungen aufstellen: Flächen ===== */
   rechteck() {
     const w = R(4, 12), d = R(2, 6), A = w * (w + d);
     const richtig = `x · (x + ${d}) = ${A}`, opts = shuffle([richtig, `2 · x + 2 · (x + ${d}) = ${A}`, `x · x + ${d} = ${A}`, `(x + ${d})<sup>2</sup> = ${A}`]);
-    return TQ({ title: 'Flächenaufgabe', q: `<p>Neben dem Beachfeld liegt ein quadratisches Aufwärmfeld mit der Seite x. Es wird auf einer Seite um ${d} m verlängert. Danach ist es ${A} m² groß.</p>`,
-      parts: [{ k: 'wahl', frage: 'Welche Gleichung passt?', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
-        { k: 'num', frage: 'Wie lang war eine Seite des quadratischen Aufwärmfelds?', pre: 'x =', post: 'm', ans: w }],
-      hint: 'Nach dem Verlängern ist das Feld ein Rechteck: x breit und x + ' + d + ' lang. Fläche = Länge mal Breite. Ausmultiplizieren, alles auf eine Seite – eine Länge ist nie negativ.',
+    return TQ({ title: 'Flächenaufgabe', q: `<p>Neben dem Beachfeld liegt ein quadratisches Aufwärmfeld mit der Seite x. Es wird auf einer Seite um ${d}&nbsp;m verlängert. Danach ist es ${A}&nbsp;m² groß.</p>`,
+      parts: [{ k: 'wahl', frage: 'Wähle die Gleichung, die zum Aufwärmfeld passt.', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
+        { k: 'num', frage: 'Berechne, wie lang eine Seite des quadratischen Aufwärmfelds vor dem Verlängern war.', pre: 'x =', post: 'm', ans: w }],
+      hint: ['Nach dem Verlängern ist das Feld ein Rechteck.', 'Breite: x', `Länge: x&nbsp;+&nbsp;${d}`, 'Flächeninhalt = Länge · Breite', '① Multipliziere aus.', '② Bring alles auf eine Seite.', 'Eine Länge ist nie negativ.'],
       sol: [richtig, `${poly([1, X2('x')], [d, 'x'])} = ${A}${U(MI + ' ' + A)}`, `${poly([1, X2('x')], [d, 'x'], [-A, ''])} = 0`, ...abcWeg(1, d, -A).slice(0, -1), `Nur ${w} ist eine Länge.`, `Das Aufwärmfeld hatte die Seite ${w} m.`] });
   },
   quadratRand() {
     const x = R(5, 12), r = R(1, 4), A = (x + 2 * r) ** 2;
     const richtig = `(x + ${2 * r})<sup>2</sup> = ${A}`, opts = shuffle([richtig, `(x + ${r})<sup>2</sup> = ${A}`, `${X2('x')} + ${4 * r} = ${A}`, `4 · (x + ${2 * r}) = ${A}`]);
-    return TQ({ title: 'Flächenaufgabe', q: `<p>Ein quadratisches Trainingsfeld bekommt rundum einen ${r} m breiten Sandstreifen. Feld und Sand sind zusammen ein Quadrat mit ${A} m². Die Seite des Felds heißt x.</p>`,
-      parts: [{ k: 'wahl', frage: 'Welche Gleichung passt?', opts, ans: opts.indexOf(richtig) }, wahlWeg(0),
-        { k: 'num', frage: 'Wie lang ist eine Seite des Trainingsfelds?', pre: 'Seite:', post: 'm', ans: x }],
-      hint: `Der Sand liegt links UND rechts: Die große Seite ist x + ${r} + ${r}. Dann Klammer stehen lassen und Wurzel ziehen – eine Länge ist nie negativ.`,
-      sol: [richtig, `x + ${2 * r} = ${x + 2 * r}${U(MI + ' ' + 2 * r)}`, `x = ${x}`, `(Fall 2: x + ${2 * r} = ${MI}${x + 2 * r} gibt eine negative Länge – passt nicht.)`, `Das Feld hat die Seite ${x} m.`] });
+    return TQ({ title: 'Flächenaufgabe', q: `<p>Ein quadratisches Trainingsfeld bekommt rundum einen ${r}&nbsp;m breiten Sandstreifen. Feld und Sand sind zusammen ein Quadrat mit ${A}&nbsp;m². Die Seite des Felds ohne Sand heißt x.</p>`,
+      parts: [{ k: 'wahl', frage: 'Wähle die Gleichung, die zum Trainingsfeld passt.', opts, ans: opts.indexOf(richtig) }, wahlWeg(0),
+        { k: 'num', frage: 'Berechne, wie lang eine Seite des Trainingsfelds ohne Sand ist.', pre: 'Seite:', post: 'm', ans: x }],
+      hint: ['Der Sand liegt links UND rechts.', `Große Seite: x&nbsp;+&nbsp;${r}&nbsp;+&nbsp;${r}`, '① Lass die Klammer stehen.', '② Ziehe die Wurzel.', 'Eine Länge ist nie negativ.'],
+      sol: [richtig, `Fall 1: x + ${2 * r} = ${x + 2 * r}${U(MI + ' ' + 2 * r)}`, `x = ${x}`, `Fall 2: x + ${2 * r} = ${MI}${x + 2 * r}`, `Das ergibt eine negative Länge – passt nicht.`, `Das Feld hat die Seite ${x} m.`] });
   },
 
   /* ===== Wiederholung (Klasse 7): Prozente ===== */
   prozent() {
     const p = pick([10, 20, 25, 50, 75]), G0 = R(2, 15) * 20, W0 = G0 * p / 100;
-    return TQ({ title: 'Wiederholung', q: `<p>Wie viel sind ${p} % von ${G0} €?</p>`, parts: [{ k: 'num', frage: 'Rechne.', ans: W0, post: '€' }],
-      hint: `${p} % heißt ${p} von 100. Rechne ${G0} € : 100 · ${p}.`, sol: [`1 % = ${G0} € : 100`, `1 % = ${fmt(G0 / 100)} €`, `${p} % = ${fmt(G0 / 100)} € · ${p}`, `${p} % = ${fmt(W0)} €`] });
+    return TQ({ title: 'Wiederholung', q: `<p>Wie viel sind ${p}&nbsp;% von ${G0}&nbsp;€?</p>`, parts: [{ k: 'num', frage: 'Berechne den Betrag in Euro.', ans: W0, post: '€' }],
+      hint: [`${p}&nbsp;% heißt ${p} von 100.`, `① Rechne 1&nbsp;%: ${G0}&nbsp;€ : 100`, `② Rechne mal ${p}.`], sol: [`1 % = ${G0} € : 100`, `1 % = ${fmt(G0 / 100)} €`, `${p} % = ${fmt(G0 / 100)} € · ${p}`, `${p} % = ${fmt(W0)} €`] });
   },
 };
 
@@ -530,7 +534,7 @@ function decPractice(s) {
 const SALT = 'Untersee-Gleichung';
 /* Stand der Aufgaben: bei jeder Änderung an Generatoren/SLOTS erhöhen (und ?v= in index.html/lehrer.html anpassen).
    Steckt im Ergebnis-Code, damit die Lehrerseite merkt, wenn ein Schülergerät eine andere Fassung hatte. */
-const APPV = '20261130c';
+const APPV = '20261130d';
 const sig = s => hash32(SALT + '|' + s).toString(36).toUpperCase().padStart(7, '0').slice(-5);
 function encAnswers(answers) {
   const e = x => encodeURIComponent(String(x == null ? '' : x).trim()).replace(/!/g, '%21').replace(/~/g, '%7E');
