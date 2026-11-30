@@ -1,0 +1,572 @@
+/* Gleichungs-Check – gemeinsame Aufgaben-Logik für Schülerseite (index.html) und Lehrerseite (lehrer.html).
+   Aufbau wie Wurzel-Check und Terme-Check. Alle Aufgaben sind eigene Zufallsgeneratoren; statt Math.random() benutzen sie rand(),
+   damit ein Test aus Testcode + Listennummer exakt reproduzierbar ist. */
+"use strict";
+const $ = id => document.getElementById(id);
+let rand = Math.random;
+
+/* ---------- Reproduzierbarer Zufall ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hash32(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h1 ^ h2) >>> 0;
+}
+
+/* ---------- Hilfsfunktionen ---------- */
+const R = (a, b) => a + Math.floor(rand() * (b - a + 1));
+const pick = arr => arr[Math.floor(rand() * arr.length)];
+const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+const eq = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+
+function fmt(x) {
+  x = Number(x.toPrecision(12));
+  const neg = x < 0; x = Math.abs(x);
+  let s = x.toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
+  let [i, d] = s.split('.');
+  if (i.length > 4) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (neg ? '−' : '') + i + (d ? ',' + d : '');
+}
+/* Nachsichtig bei „=“ (Schülerfeedback 4.11.2026: Rechenweg „4 · 5y + 4 · (−5) = 20y − 20“ oder „x = 12“ wurde nicht gelesen):
+   gewertet wird, was nach dem letzten „=“ steht (steht danach nichts, das Stück davor). */
+function nachGleich(s) { const p = String(s).split('='); for (let i = p.length - 1; i >= 0; i--) if (p[i].trim()) return p[i]; return ''; }
+function parseNum(s) {
+  s = nachGleich(s).trim().replace(/[\s  ']/g, '').replace(/^[−–]/, '-').replace(/^\+/, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^-?\d*\.?\d+$/.test(s) ? Number(s) : NaN;
+}
+const frac = (z, n) => `<span class="fr"><span>${z}</span><span>${n}</span></span>`;
+const ggT = (a, b) => b ? ggT(b, a % b) : Math.abs(a);
+
+/* ================= Gleichungen schön schreiben ================= */
+const MI = '−';
+const X2 = v => `${v}<sup>2</sup>`;
+function glied(c, v, first) {
+  const a = Math.abs(c), s = (a === 1 && v ? '' : fmt(a)) + v;
+  return first ? (c < 0 ? MI : '') + s : (c < 0 ? ` ${MI} ` : ' + ') + s;
+}
+/* poly([3, X2('x')], [-5, 'x'], [2, '']) → „3x² − 5x + 2“ */
+function poly(...gl) { let out = '', first = true; for (const [c, v] of gl) { if (!c) continue; out += glied(c, v, first); first = false; } return out || '0'; }
+const pk = n => n < 0 ? `(${MI}${fmt(-n)})` : fmt(n);            // Zahl in einer Malaufgabe, negativ mit Klammer
+const zf = n => (n < 0 ? MI : '') + fmt(Math.abs(n));           // Zahl mit echtem Minuszeichen
+const sgn = () => pick([1, -1]);
+const big = s => `<div class="big">${s}</div>`;
+const KL = p => poly([1, 'x'], [p, '']);                          // x + p bzw. x − p
+const op = (n, was = '') => n < 0 ? `+ ${fmt(-n)}${was}` : `${MI} ${fmt(n)}${was}`;   // Umformung, die n wegschafft
+const U = s => `&nbsp;&nbsp;<span class="um">| ${s}</span>`;    // Umformungsangabe hinter der Zeile
+const Lm = arr => arr.length ? `L = { ${[...arr].sort((a, b) => a - b).map(zf).join(' ; ')} }` : 'L = { }';
+const xi = i => `x<sub>${i}</sub>`;
+
+/* ---------- Die vier Lösungswege (Landkarte aus II.3c) ---------- */
+const WEGE = ['Wurzel ziehen', 'x ausklammern – Satz vom Nullprodukt', 'binomische Formel rückwärts', 'Ecke ergänzen oder abc-Formel'];
+const ST = c => `<span class="stein ${c}"></span>`;
+const LANDKARTE = `<div class="landkarte"><b>So wählst du den Weg:</b> Erst ordnen – alles auf eine Seite, rechts steht 0. Dann die Steine anschauen:
+  <div>${ST('r')}${ST('b')} grüner Stein fehlt → <b>Wurzel ziehen</b> (auch bei „Klammer im Quadrat = Zahl“)</div>
+  <div>${ST('r')}${ST('g')} blauer Stein fehlt → <b>x ausklammern – Satz vom Nullprodukt</b></div>
+  <div>${ST('r')}${ST('g')}${ST('b')} alle drei → Ist es eine binomische Formel? Ja → <b>binomische Formel rückwärts</b>. Nein → <b>Ecke ergänzen oder abc-Formel</b></div>
+  <div class="muted"><small>${ST('r')} rot = x² · ${ST('g')} grün = x allein · ${ST('b')} blau = Zahl allein</small></div></div>`;
+
+/* ---------- Bausteine einer Aufgabe ----------
+   Jede Aufgabe besteht aus Teilen (parts), die der Reihe nach ①②③ abgefragt werden:
+   wahl   – Auswahl (Lösungsweg oder Gleichung): opts, ans (Index)
+   num    – eine Zahl: label, ans, pre, post, runden
+   menge  – Lösungsmenge: ans = Array (leer = keine Lösung), runden
+   anzahl – zwei / eine / keine Lösung: ans = 2|1|0
+   Eingabe je Teil als Text in a.v[i]: wahl → Index, num → Zahl, menge → „x1|x2“ oder „∅“, anzahl → 2|1|0 */
+const wahlWeg = ans => ({ k: 'wahl', frage: 'Welcher Lösungsweg ist der geschickteste?', opts: WEGE, ans, weg: true });
+const menge = (ans, runden = false) => ({ k: 'menge', frage: runden ? 'Löse. Runde auf zwei Stellen nach dem Komma.' : 'Löse. Gib die Lösungsmenge an.', ans, runden });
+const TQ = o => Object.assign({ type: 'quad' }, o);
+/* Fälle beim Wurzelziehen: „x + p = k“ und „x + p = −k“, je in eigener Zeile */
+function zweiFaelle(p, k, links = KL(p)) {
+  if (k === 0) return [`${links} = 0${p ? U(op(p)) : ''}`, `x = ${zf(-p)}`];
+  return [`Fall 1: ${links} = ${fmt(k)}${p ? U(op(p)) : ''}`, `x = ${zf(k - p)}`, `Fall 2: ${links} = ${MI}${fmt(k)}${p ? U(op(p)) : ''}`, `x = ${zf(-k - p)}`];
+}
+/* abc-Formel Schritt für Schritt (eine Gleichung je Zeile) */
+function abcWeg(a, b, c, runden = false) {
+  const D = b * b - 4 * a * c, out = [`a = ${zf(a)}`, `b = ${zf(b)}`, `c = ${zf(c)}`, `D = b<sup>2</sup> ${MI} 4 · a · c`,
+    `D = ${pk(b)}<sup>2</sup> ${MI} 4 · ${pk(a)} · ${pk(c)}`, `D = ${fmt(b * b)} ${4 * a * c < 0 ? '+' : MI} ${fmt(Math.abs(4 * a * c))}`, `D = ${zf(D)}`];
+  if (D < 0) return out.concat(['D ist negativ – keine Lösung', 'L = { }']);
+  const w = Math.sqrt(D), wTxt = Number.isInteger(w) ? fmt(w) : `${fmt(Math.round(w * 1000) / 1000)}…`;
+  out.push(`√D = ${wTxt}`);
+  const r = v => runden ? fmt(Math.round(v * 100) / 100) : zf(v);
+  if (D === 0) return out.concat([`x = ${frac(zf(-b), fmt(2 * a))}`, `x = ${r(-b / (2 * a))}`, `L = { ${r(-b / (2 * a))} }`]);
+  const x1 = (-b + w) / (2 * a), x2 = (-b - w) / (2 * a);
+  return out.concat([`${xi(1)} = ${frac(`${zf(-b)} + ${wTxt}`, zf(2 * a))}`, `${xi(1)} ${runden ? '≈' : '='} ${r(x1)}`,
+    `${xi(2)} = ${frac(`${zf(-b)} ${MI} ${wTxt}`, zf(2 * a))}`, `${xi(2)} ${runden ? '≈' : '='} ${r(x2)}`,
+    `L = { ${[x1, x2].sort((u, v) => u - v).map(r).join(' ; ')} }`]);
+}
+
+/* ---------- Aufgabengeneratoren ---------- */
+const G = {
+  /* ===== II.1a Reinquadratische Gleichungen ===== */
+  reinNull() {
+    let a, k; do { a = R(2, 5); k = R(2, 9); } while (a * k * k > 200);
+    const c = a * k * k;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} ${MI} ${c} = 0`), parts: [wahlWeg(0), menge([-k, k])],
+      hint: 'Stelle x² allein: erst die Zahl auf die andere Seite, dann durch die Zahl vor x² teilen. Denk an die negative Lösung.',
+      sol: [`${a}${X2('x')} ${MI} ${c} = 0${U('+ ' + c)}`, `${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+  },
+  reinGleich() {
+    let a, k; do { a = R(2, 6); k = R(2, 9); } while (a * k * k > 250);
+    const c = a * k * k;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} = ${c}`), parts: [wahlWeg(0), menge([-k, k])],
+      hint: 'Teile durch die Zahl vor x² und ziehe dann die Wurzel. Denk an die negative Lösung.',
+      sol: [`${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+  },
+  reinPlus() {
+    const k = R(3, 12), c = R(2, 30);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} + ${c} = ${c + k * k}`), parts: [wahlWeg(0), menge([-k, k])],
+      hint: `Rechne zuerst ${MI} ${c} auf beiden Seiten. Dann die Wurzel ziehen.`,
+      sol: [`${X2('x')} + ${c} = ${c + k * k}${U(MI + ' ' + c)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+  },
+  reinKeine() {   // nur Übung
+    const a = R(2, 5), k = R(2, 6), c = a * k * k;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} + ${c} = 0`), parts: [wahlWeg(0), menge([])],
+      hint: 'Stelle x² allein. Kann eine Zahl mal sich selbst etwas Negatives ergeben?',
+      sol: [`${a}${X2('x')} + ${c} = 0${U(MI + ' ' + c)}`, `${a}${X2('x')} = ${MI}${c}${U(': ' + a)}`, `${X2('x')} = ${MI}${k * k}`, 'Keine Zahl mal sich selbst ergibt etwas Negatives.', 'L = { }'] });
+  },
+  reinDez() {   // nur Übung
+    const kk = R(2, 9), k = kk / 10, q = kk * kk / 100;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} ${MI} ${fmt(q)} = 0`), parts: [wahlWeg(0), menge([-k, k])],
+      hint: `Welche Zahl mal sich selbst ergibt ${fmt(q)}? Tipp: 0,${kk} · 0,${kk}.`,
+      sol: [`${X2('x')} ${MI} ${fmt(q)} = 0${U('+ ' + fmt(q))}`, `${X2('x')} = ${fmt(q)}`, `x = ${fmt(k)} oder x = ${MI}${fmt(k)}`, Lm([-k, k])] });
+  },
+
+  /* ===== II.1b Erst umformen, dann Wurzel ===== */
+  klammerQ() {
+    const p = R(1, 6) * sgn(), k = R(2, 9);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> = ${k * k}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
+      hint: `Lass die Klammer stehen und ziehe die Wurzel: ${KL(p)} = ${k} oder ${KL(p)} = ${MI}${k}.`,
+      sol: [`(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
+  },
+  klammerFaktor() {
+    let a, k; do { a = R(2, 4); k = R(2, 8); } while (a * k * k > 200);
+    const p = R(1, 5) * sgn();
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a} · (${KL(p)})<sup>2</sup> = ${a * k * k}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
+      hint: `Stelle zuerst die Klammer allein: durch ${a} teilen. Dann die Wurzel ziehen – zwei Fälle.`,
+      sol: [`${a} · (${KL(p)})<sup>2</sup> = ${a * k * k}${U(': ' + a)}`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
+  },
+  klammerPlus() {   // nur Übung
+    const p = R(1, 6) * sgn(), k = R(2, 8), c = R(2, 15);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> ${MI} ${c} = ${zf(k * k - c)}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
+      hint: `Stelle zuerst die Klammer allein: + ${c} auf beiden Seiten.`,
+      sol: [`(${KL(p)})<sup>2</sup> ${MI} ${c} = ${zf(k * k - c)}${U('+ ' + c)}`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
+  },
+  klammerKeine() {   // nur Übung
+    const p = R(1, 6) * sgn(), c = R(5, 15), d = R(1, c - 1);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> + ${c} = ${d}`), parts: [wahlWeg(0), menge([])],
+      hint: `Stelle zuerst die Klammer allein: ${MI} ${c} auf beiden Seiten. Was steht dann rechts?`,
+      sol: [`(${KL(p)})<sup>2</sup> + ${c} = ${d}${U(MI + ' ' + c)}`, `(${KL(p)})<sup>2</sup> = ${MI}${c - d}`, 'Ein Quadrat ist nie negativ.', 'L = { }'] });
+  },
+
+  /* ===== II.2a Satz vom Nullprodukt ===== */
+  nullX() {
+    const b = R(2, 12) * sgn();
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'])} = 0`), parts: [wahlWeg(1), menge([0, -b])],
+      hint: 'Der blaue Stein fehlt: Klammere x aus und setze dann jeden Faktor einzeln gleich 0.',
+      sol: [`${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
+  },
+  nullGleich() {
+    const a = R(2, 5), m = R(2, 9) * sgn(), am = a * m;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} = ${zf(am)}x`), parts: [wahlWeg(1), menge([0, m])],
+      hint: `Bring zuerst alles auf eine Seite. Dann ${a}x ausklammern. Nie durch x teilen – sonst geht x = 0 verloren.`,
+      sol: [`${a}${X2('x')} = ${zf(am)}x${U(op(am, 'x'))}`, `${poly([a, X2('x')], [-am, 'x'])} = 0`, `${a}x · (${KL(-m)}) = 0`, `Fall 1: ${a}x = 0`, 'x = 0', `Fall 2: ${KL(-m)} = 0${U(op(-m))}`, `x = ${zf(m)}`, Lm([0, m])] });
+  },
+  nullFaktoren() {   // nur Übung
+    let r, s; do { r = R(1, 9) * sgn(); s = R(1, 9) * sgn(); } while (r === s);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(-r)}) · (${KL(-s)}) = 0`), parts: [{ k: 'menge', frage: 'Löse mit dem Satz vom Nullprodukt. Gib die Lösungsmenge an.', ans: [r, s] }],
+      hint: 'Ein Produkt ist 0, wenn ein Faktor 0 ist: Setze jede Klammer einzeln gleich 0.',
+      sol: [`Fall 1: ${KL(-r)} = 0${U(op(-r))}`, `x = ${zf(r)}`, `Fall 2: ${KL(-s)} = 0${U(op(-s))}`, `x = ${zf(s)}`, Lm([r, s])] });
+  },
+
+  /* ===== II.2b Binomische Formel rückwärts ===== */
+  binomRueck() {
+    let p, k; do { p = R(1, 7) * sgn(); k = R(1, 10); } while (k === Math.abs(p));
+    const P = Math.abs(p);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = ${k * k}`), parts: [wahlWeg(2), menge([k - p, -k - p])],
+      hint: `Prüfe die binomische Formel: Ist ${p * p} eine Quadratzahl? Ist das Mittelstück 2 · ${P} · x? Dann als Klammer im Quadrat schreiben.`,
+      sol: [`Zahl am Ende: ${p * p} = ${P} · ${P}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
+  },
+  binomNull() {   // nur Übung: eine Lösung
+    const p = R(2, 9) * sgn(), P = Math.abs(p);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = 0`), parts: [wahlWeg(2), menge([-p])],
+      hint: 'Als Klammer im Quadrat schreiben. Steht rechts 0, gibt es nur einen Fall.',
+      sol: [`Zahl am Ende: ${p * p} = ${P} · ${P}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = 0`, ...zweiFaelle(p, 0), Lm([-p])] });
+  },
+  binomForm() {   // nur Übung: x² + 6x + 9 − 64 = 0
+    let p, k; do { p = R(1, 6) * sgn(); k = R(2, 9); } while (k === Math.abs(p));
+    const P = Math.abs(p);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} ${MI} ${k * k} = 0`), parts: [wahlWeg(2), menge([k - p, -k - p])],
+      hint: `Bringe zuerst ${MI} ${k * k} nach rechts. Dann ist links eine binomische Formel.`,
+      sol: [`${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} ${MI} ${k * k} = 0${U('+ ' + k * k)}`, `${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = ${k * k}`, `Mittelstück: 2 · ${P} · x = ${2 * P}x ✓`, `(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
+  },
+
+  /* ===== II.2c Quadratische Ergänzung (Maltes Weg: alles auf eine Seite, Ecke ergänzen und gleich wieder abziehen) ===== */
+  ergaenzung() {
+    let s, t; do { s = R(1, 10); t = -R(1, 10); if (rand() < .5) [s, t] = [-t, -s]; } while ((s + t) % 2 !== 0 || s + t === 0 || Math.abs(s + t) > 14);
+    const b = -(s + t), q = -s * t, h = b / 2, H = Math.abs(h), R2 = h * h + q, w = Math.sqrt(R2);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'])} = ${q}`), parts: [wahlWeg(3),
+      { k: 'num', frage: 'Wenn du die Ecke ergänzt: Welche Zahl ergänzt du und ziehst sie gleich wieder ab?', pre: 'Ecke:', ans: h * h }, menge([s, t])],
+      hint: `Erst alles auf eine Seite (= 0). Die Ecke ist das halbe Mittelstück mal sich selbst: ${H} · ${H}. Ergänze sie und ziehe sie gleich wieder ab.`,
+      sol: [`${poly([1, X2('x')], [b, 'x'])} = ${q}${U(MI + ' ' + q)}`, `${poly([1, X2('x')], [b, 'x'], [-q, ''])} = 0`, `halbes Mittelstück: ${H}`, `Ecke: ${H} · ${H} = ${H * H}`,
+        `${poly([1, X2('x')], [b, 'x'])} + ${H * H} ${MI} ${H * H} ${MI} ${q} = 0`, `(${KL(h)})<sup>2</sup> ${MI} ${R2} = 0${U('+ ' + R2)}`, `(${KL(h)})<sup>2</sup> = ${R2}`, ...zweiFaelle(h, w), Lm([s, t])] });
+  },
+  ergaenzNull() {
+    let s, t; do { s = R(1, 10) * sgn(); t = R(1, 10) * sgn(); } while (s === t || (s + t) % 2 !== 0 || s + t === 0 || Math.abs(s + t) > 14);
+    const b = -(s + t), c = s * t, h = b / 2, H = Math.abs(h), R2 = h * h - c, w = Math.sqrt(R2);
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3),
+      { k: 'num', frage: 'Wenn du die Ecke ergänzt: Welche Zahl ergänzt du und ziehst sie gleich wieder ab?', pre: 'Ecke:', ans: h * h }, menge([s, t])],
+      hint: `Die Ecke ist das halbe Mittelstück mal sich selbst: ${H} · ${H}. Ergänze sie und ziehe sie gleich wieder ab.`,
+      sol: [`halbes Mittelstück: ${H}`, `Ecke: ${H} · ${H} = ${H * H}`, `${poly([1, X2('x')], [b, 'x'])} + ${H * H} ${MI} ${H * H}${glied(c, '', false)} = 0`,
+        `(${KL(h)})<sup>2</sup> ${MI} ${R2} = 0${U('+ ' + R2)}`, `(${KL(h)})<sup>2</sup> = ${R2}`, ...zweiFaelle(h, w), Lm([s, t])] });
+  },
+
+  /* ===== II.3a abc-Formel ===== */
+  abcHalb() {   // 2x² + bx + c = 0 mit einer ganzen und einer „halben“ Lösung
+    let r, h; do { r = R(1, 6) * sgn(); h = (2 * R(0, 4) + 1) * sgn(); } while (Math.abs(h + 2 * r) > 13 || h + 2 * r === 0);
+    const a = 2, b = -(h + 2 * r), c = h * r;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([a, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([r, h / 2])],
+      hint: 'Lies a, b und c ab – das Minus gehört zur Zahl. Rechne zuerst D = b² − 4ac aus. Der Nenner ist 2 · a.',
+      sol: abcWeg(a, b, c) });
+  },
+  abcEins() {   // x² + bx + c = 0, b ungerade (Ecke wäre ein Bruch)
+    let s, t; do { s = R(1, 9) * sgn(); t = R(1, 9) * sgn(); } while ((s + t) % 2 === 0 || Math.abs(s + t) > 11);
+    const b = -(s + t), c = s * t;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([s, t])],
+      hint: 'Alle drei Steine, aber keine binomische Formel. Lies a, b und c ab und rechne zuerst D = b² − 4ac aus.',
+      sol: abcWeg(1, b, c) });
+  },
+  abcRund() {   // nur Übung: runden
+    let b, c, D; do { b = R(1, 7) * sgn(); c = -R(1, 9); D = b * b - 4 * c; } while (Number.isInteger(Math.sqrt(D)));
+    const w = Math.sqrt(D), r = v => Math.round(v * 100) / 100;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([r((-b + w) / 2), r((-b - w) / 2)], true)],
+      hint: 'D ist keine Quadratzahl – nimm den Taschenrechner für √D und runde erst am Schluss.', sol: abcWeg(1, b, c, true) });
+  },
+  abcMinus() {   // nur Übung: a negativ
+    let s, t; do { s = R(1, 8) * sgn(); t = R(1, 8) * sgn(); } while (s === t || s + t === 0);
+    const b = s + t, c = -s * t;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([-1, X2('x')], [b, 'x'], [c, ''])} = 0`), parts: [wahlWeg(3), menge([s, t])],
+      hint: 'Hier ist a = −1. Der Nenner 2 · a ist dann −2.', sol: abcWeg(-1, b, c) });
+  },
+
+  /* ===== II.3b Anzahl der Lösungen ===== */
+  diskr() {
+    const fall = pick([2, 1, 0]); let a = 1, b, c;
+    if (fall === 1) { const p = R(1, 7) * sgn(); b = 2 * p; c = p * p; if (rand() < .3) { a = 2; b = 4 * p; c = 2 * p * p; } }
+    else if (fall === 2) { do { b = R(1, 9) * sgn(); c = R(-12, 12); } while (c === 0 || b * b - 4 * a * c <= 0); }
+    else { do { b = R(1, 8) * sgn(); c = R(1, 20); } while (b * b - 4 * c >= 0); }
+    const D = b * b - 4 * a * c, n = D > 0 ? 2 : D === 0 ? 1 : 0;
+    return TQ({ title: 'Wie viele Lösungen hat die Gleichung?', q: big(`${poly([a, X2('x')], [b, 'x'], [c, ''])} = 0`),
+      parts: [{ k: 'num', frage: 'Berechne die Diskriminante.', pre: 'D =', ans: D }, { k: 'anzahl', frage: 'Wie viele Lösungen gibt es?', ans: n }],
+      hint: 'Lies a, b und c ab und rechne D = b² − 4ac. D positiv: zwei Lösungen. D = 0: eine. D negativ: keine.',
+      sol: [...abcWeg(a, b, c).slice(0, 7), D > 0 ? 'D > 0 → zwei Lösungen' : D === 0 ? 'D = 0 → eine Lösung' : 'D < 0 → keine Lösung'] });
+  },
+
+  /* ===== II.3c Den richtigen Weg wählen – erst ordnen ===== */
+  ordBinom() {
+    const p = R(2, 8) * sgn();
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} + ${p * p} = ${zf(-2 * p)}x`), parts: [wahlWeg(2), menge([-p])],
+      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Prüfe dann, ob es eine binomische Formel ist.',
+      sol: [`${X2('x')} + ${p * p} = ${zf(-2 * p)}x${U(op(-2 * p, 'x'))}`, `${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = 0`, `Mittelstück: 2 · ${Math.abs(p)} · x = ${2 * Math.abs(p)}x ✓`, `(${KL(p)})<sup>2</sup> = 0`, ...zweiFaelle(p, 0), Lm([-p])] });
+  },
+  ordAbc() {
+    let s, t; do { s = R(1, 9) * sgn(); t = R(1, 9) * sgn(); } while (s === t || s + t === 0 || Math.abs(s + t) > 9);
+    const b = s + t, c = -s * t;   // x² = bx + c
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} = ${poly([b, 'x'], [c, ''])}`), parts: [wahlWeg(3), menge([s, t])],
+      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Dann die Steine anschauen.',
+      sol: [`${X2('x')} = ${poly([b, 'x'], [c, ''])}${U(op(b, 'x'))}`, `${poly([1, X2('x')], [-b, 'x'])} = ${zf(c)}${U(op(c))}`, `${poly([1, X2('x')], [-b, 'x'], [-c, ''])} = 0`, ...abcWeg(1, -b, -c)] });
+  },
+  ordNull() {
+    let m, n; do { m = R(1, 9) * sgn(); n = R(1, 9) * sgn(); } while (m === n);
+    const b = m - n;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [m, 'x'])} = ${zf(n)}x`), parts: [wahlWeg(1), menge([0, -b])],
+      hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Welcher Stein fehlt dann?',
+      sol: [`${poly([1, X2('x')], [m, 'x'])} = ${zf(n)}x${U(op(n, 'x'))}`, `${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
+  },
+  ordWurzel() {   // nur Übung: 3x² + 2 = x² + 20
+    let a, k, c; do { a = R(2, 4); k = R(2, 7); c = R(1, 12); } while ((a - 1) * k * k + c > 120);
+    const d = (a - 1) * k * k + c;
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}`), parts: [wahlWeg(0), menge([-k, k])],
+      hint: 'Bring alle x² auf eine Seite und alle Zahlen auf die andere.',
+      sol: [`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}${U(MI + ' ' + X2('x'))}`, `${a - 1 === 1 ? '' : a - 1}${X2('x')} + ${c} = ${d}${U(MI + ' ' + c)}`, ...(a - 1 === 1 ? [] : [`${a - 1}${X2('x')} = ${d - c}${U(': ' + (a - 1))}`]), `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+  },
+  nurWahl() {   // nur Übung: schnell sortieren wie der Stein-Sortierer (ohne Rechnen)
+    const g = pick(['reinNull', 'reinGleich', 'reinPlus', 'klammerQ', 'nullX', 'nullGleich', 'binomRueck', 'binomForm', 'ergaenzNull', 'abcEins', 'abcHalb', 'ordBinom', 'ordAbc', 'ordNull']);
+    const t = G[g](), w = t.parts[0];
+    const warum = ['Grüner Stein fehlt (oder Klammer im Quadrat = Zahl) → Wurzel ziehen.', 'Blauer Stein fehlt → x ausklammern, Satz vom Nullprodukt.',
+      'Alle drei Steine, und es ist eine binomische Formel (Zahl am Ende = Quadratzahl, Mittelstück passt).', 'Alle drei Steine, aber keine binomische Formel → Ecke ergänzen oder abc-Formel.'][w.ans];
+    return TQ({ title: 'Nur entscheiden – nicht rechnen.', q: t.q, parts: [w], hint: 'Ordne die Gleichung im Kopf: alles auf eine Seite. Welche Steine sind dann da?', sol: [warum] });
+  },
+
+  /* ===== Gleichungen aufstellen: Flächen ===== */
+  rechteck() {
+    const w = R(4, 12), d = R(2, 6), A = w * (w + d);
+    const richtig = `x · (x + ${d}) = ${A}`, opts = shuffle([richtig, `2 · x + 2 · (x + ${d}) = ${A}`, `x · x + ${d} = ${A}`, `(x + ${d})<sup>2</sup> = ${A}`]);
+    return TQ({ title: 'Flächenaufgabe', q: `<p>Neben dem Beachfeld liegt ein quadratisches Aufwärmfeld mit der Seite x. Es wird auf einer Seite um ${d} m verlängert. Danach ist es ${A} m² groß.</p>`,
+      parts: [{ k: 'wahl', frage: 'Welche Gleichung passt?', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
+        { k: 'num', frage: 'Wie lang war eine Seite des quadratischen Aufwärmfelds?', pre: 'x =', post: 'm', ans: w }],
+      hint: 'Nach dem Verlängern ist das Feld ein Rechteck: x breit und x + ' + d + ' lang. Fläche = Länge mal Breite. Ausmultiplizieren, alles auf eine Seite – eine Länge ist nie negativ.',
+      sol: [richtig, `${poly([1, X2('x')], [d, 'x'])} = ${A}${U(MI + ' ' + A)}`, `${poly([1, X2('x')], [d, 'x'], [-A, ''])} = 0`, ...abcWeg(1, d, -A).slice(0, -1), `Nur ${w} ist eine Länge.`, `Das Aufwärmfeld hatte die Seite ${w} m.`] });
+  },
+  quadratRand() {
+    const x = R(5, 12), r = R(1, 4), A = (x + 2 * r) ** 2;
+    const richtig = `(x + ${2 * r})<sup>2</sup> = ${A}`, opts = shuffle([richtig, `(x + ${r})<sup>2</sup> = ${A}`, `${X2('x')} + ${4 * r} = ${A}`, `4 · (x + ${2 * r}) = ${A}`]);
+    return TQ({ title: 'Flächenaufgabe', q: `<p>Ein quadratisches Trainingsfeld bekommt rundum einen ${r} m breiten Sandstreifen. Feld und Sand sind zusammen ein Quadrat mit ${A} m². Die Seite des Felds heißt x.</p>`,
+      parts: [{ k: 'wahl', frage: 'Welche Gleichung passt?', opts, ans: opts.indexOf(richtig) }, wahlWeg(0),
+        { k: 'num', frage: 'Wie lang ist eine Seite des Trainingsfelds?', pre: 'Seite:', post: 'm', ans: x }],
+      hint: `Der Sand liegt links UND rechts: Die große Seite ist x + ${r} + ${r}. Dann Klammer stehen lassen und Wurzel ziehen – eine Länge ist nie negativ.`,
+      sol: [richtig, `x + ${2 * r} = ${x + 2 * r}${U(MI + ' ' + 2 * r)}`, `x = ${x}`, `(Fall 2: x + ${2 * r} = ${MI}${x + 2 * r} gibt eine negative Länge – passt nicht.)`, `Das Feld hat die Seite ${x} m.`] });
+  },
+
+  /* ===== Wiederholung (Klasse 7): Prozente ===== */
+  prozent() {
+    const p = pick([10, 20, 25, 50, 75]), G0 = R(2, 15) * 20, W0 = G0 * p / 100;
+    return TQ({ title: 'Wiederholung', q: `<p>Wie viel sind ${p} % von ${G0} €?</p>`, parts: [{ k: 'num', frage: 'Rechne.', ans: W0, post: '€' }],
+      hint: `${p} % heißt ${p} von 100. Rechne ${G0} € : 100 · ${p}.`, sol: [`1 % = ${G0} € : 100 = ${fmt(G0 / 100)} €`, `${p} % = ${fmt(G0 / 100)} € · ${p}`, `${p} % = ${fmt(W0)} €`] });
+  },
+};
+
+/* Taschenrechner: in Übung und Test erlaubt (wie im Unterricht bei der abc-Formel). */
+const MIT_TR = new Set();
+
+/* ---------- Die Aufgabenplätze: 9 zum Thema (je eine „Ich kann …“-Zeile des Kompetenzrasters)
+   + 1 Wiederholung aus einem früheren Thema (review: true, farblich abgesetzt, im Test immer zuletzt).
+   Reihenfolge NICHT ändern, solange Ergebnisse aus laufenden Tests eingesammelt werden.
+   gens = im Test (nur Grundlagen, so in Skript und QR-Übungen ★/★★ gerechnet), practiceGens = in der Übung zusätzlich weitere Varianten.
+   Bruchgleichungen (II.4a/b) gehören bewusst NICHT dazu. */
+const SLOTS = [
+  { area: 'II.1a Reinquadratische Gleichungen', name: 'x² allein, dann Wurzel', gens: ['reinNull', 'reinGleich', 'reinPlus'], practiceGens: ['reinNull', 'reinGleich', 'reinPlus', 'reinKeine', 'reinDez'] },
+  { area: 'II.1b Erst umformen, dann Wurzel', name: 'Klammer im Quadrat', gens: ['klammerQ', 'klammerFaktor'], practiceGens: ['klammerQ', 'klammerFaktor', 'klammerPlus', 'klammerKeine'] },
+  { area: 'II.2a Satz vom Nullprodukt', name: 'x ausklammern, Nullprodukt', gens: ['nullX', 'nullGleich'], practiceGens: ['nullX', 'nullGleich', 'nullFaktoren'] },
+  { area: 'II.2b Binomische Formel rückwärts', name: 'Binomische Formel rückwärts', gens: ['binomRueck'], practiceGens: ['binomRueck', 'binomNull', 'binomForm'] },
+  { area: 'II.2c Quadratische Ergänzung', name: 'Ecke ergänzen', gens: ['ergaenzung', 'ergaenzNull'] },
+  { area: 'II.3a Lösungsformel (abc-Formel)', name: 'abc-Formel', gens: ['abcEins', 'abcHalb'], practiceGens: ['abcEins', 'abcHalb', 'abcRund', 'abcMinus'] },
+  { area: 'II.3b Anzahl der Lösungen', name: 'Diskriminante', gens: ['diskr'] },
+  { area: 'II.3c Den richtigen Weg wählen', name: 'Erst ordnen, dann Weg wählen', gens: ['ordBinom', 'ordAbc', 'ordNull'], practiceGens: ['ordBinom', 'ordAbc', 'ordNull', 'ordWurzel', 'nurWahl', 'nurWahl'] },
+  { area: 'Gleichungen aufstellen: Flächen', name: 'Flächenaufgaben', gens: ['rechteck', 'quadratRand'] },
+  { area: 'Wiederholung: Prozente (Klasse 7)', name: 'Prozentwert', gens: ['prozent'], review: true }   // bei künftigen Tests hier ein anderes altes Thema eintragen
+];
+/* Überschrift im Test und Probetest: das Thema verrät den Weg – deshalb nur „Quadratische Gleichungen“ (Kernkompetenz: Weg selbst erkennen) */
+const testArea = s => s.review ? s.area : /^Gleichungen aufstellen/.test(s.area) ? 'Flächenaufgabe' : s.area.startsWith('II.3b') ? 'Anzahl der Lösungen' : 'Quadratische Gleichung';
+const testKopf = testArea;
+const CAN = [
+  'reinquadratische Gleichungen lösen: x² allein stellen und die Wurzel ziehen – und erkennen, wenn es keine Lösung gibt.',
+  'Gleichungen mit einer Klammer im Quadrat lösen, ohne die Klammer aufzulösen.',
+  'Gleichungen ohne Zahl allein (blauer Stein fehlt) durch x ausklammern mit dem Satz vom Nullprodukt lösen.',
+  'erkennen, ob links eine binomische Formel steht, und die Gleichung dann als Klammer im Quadrat lösen.',
+  'Gleichungen mit quadratischer Ergänzung lösen: alles auf eine Seite, Ecke ergänzen und gleich wieder abziehen.',
+  'a, b und c richtig ablesen und Gleichungen mit der abc-Formel lösen.',
+  'mit der Diskriminante D = b² − 4ac entscheiden, ob es zwei, eine oder keine Lösung gibt.',
+  'an den Steinen den geschicktesten Lösungsweg erkennen – auch wenn ich die Gleichung zuerst ordnen muss.',
+  'zu einer Flächenaufgabe die passende Gleichung aufstellen, lösen und nur die sinnvolle Lösung angeben.',
+  'den Prozentwert berechnen.'
+];
+const RASTER = {};
+SLOTS.forEach((s, i) => [...new Set([...s.gens, ...(s.practiceGens || [])])].forEach(g => RASTER[g] = CAN[i]));
+
+function makeTask(gen) { const t = G[gen](); t.gen = gen; t.tr = MIT_TR.has(gen); t.can = RASTER[gen]; return t; }
+
+/* Rückmeldung in der Sprache des Kompetenzrasters: nach Abschnitten geordnet, je Aufgabe der „Ich kann …“-Satz */
+function rasterReport(tasks, grades, withButtons = false) {
+  const sym = g => g === 2 ? '<span class="g2">✓</span>' : g === 1 ? '<span class="g1">½</span>' : '<span class="g0">✗</span>';
+  const idx = tasks.map((t, i) => i).sort((a, b) => tasks[a].slot - tasks[b].slot);
+  let html = '', area = '';
+  for (const i of idx) {
+    const t = tasks[i];
+    if (SLOTS[t.slot].area !== area) { if (area) html += '</div>'; area = SLOTS[t.slot].area; html += `<div class="rarea${SLOTS[t.slot].review ? ' rev' : ''}"><div class="rhead">${SLOTS[t.slot].review ? `🔁 ${area} <span class="muted" style="font-weight:400">(nicht im Kompetenzraster)</span>` : area}</div>`; }
+    html += `<div class="rrow"><span class="sy">${sym(grades[i])}</span><span class="txt">Ich kann ${t.can}</span>${withButtons && grades[i] !== 2 ? ` <button class="mini" data-i="${t.slot}">üben</button>` : ''}</div>`;
+  }
+  return `<div class="rreport">${html}</div></div>`;
+}
+
+/* Übung: echter Zufall. slotIdx = null → alle Plätze; sonst n Aufgaben eines Platzes */
+function practiceTasks(slotIdx = null, n = 5) {
+  rand = Math.random;
+  const gens = s => s.practiceGens || s.gens;
+  if (slotIdx === null) return shuffle(SLOTS.map((s, i) => Object.assign(makeTask(pick(s.gens)), { slot: i })).filter(t => !SLOTS[t.slot].review))
+    .concat(SLOTS.map((s, i) => s.review ? Object.assign(makeTask(pick(s.gens)), { slot: i }) : null).filter(Boolean));   // Probetest wie der Test: Wiederholung zuletzt
+  const pool = gens(SLOTS[slotIdx]);
+  return shuffle(Array.from({ length: n }, (_, k) => Object.assign(makeTask(k < pool.length ? pool[k] : pick(pool)), { slot: slotIdx })));
+}
+
+/* Test: Aufgabentyp hängt nur vom Testcode ab (gleich für die ganze Klasse),
+   die Zahlen hängen von Testcode + Listennummer ab (jeder bekommt andere). */
+function testTasks(code, nr) {
+  const out = SLOTS.map((s, i) => {
+    rand = mulberry32(hash32(`typ|${code}|${i}`));
+    const gen = pick(s.gens);
+    rand = mulberry32(hash32(`zahl|${code}|${nr}|${i}`));
+    return Object.assign(makeTask(gen), { slot: i });
+  });
+  rand = Math.random;
+  return out;
+}
+
+/* Reihenfolge im Test (gleich für die ganze Klasse, hängt am Testcode): gemischt, damit die Position den Lösungsweg nicht verrät.
+   Antworten und Bewertungen bleiben nach Platz (SLOTS) geordnet – nur die Anzeige folgt dieser Reihenfolge. Wiederholung immer zuletzt. */
+function testOrder(code) {
+  rand = mulberry32(hash32(`reihe|${code}`));
+  const o = shuffle(SLOTS.map((s, i) => i).filter(i => !SLOTS[i].review)).concat(SLOTS.map((s, i) => i).filter(i => SLOTS[i].review));
+  rand = Math.random;
+  return o;
+}
+const kurz = s => s.review ? '🔁' : s.area.split(' ')[0].replace('Gleichungen', 'Fläche');
+
+/* ---------- Bewerten ----------
+   a = { v: [Text je Teil] }. Teil richtig/falsch/leer; Aufgabe: alle Teile richtig = 2 (1 Punkt),
+   genau ein Teil falsch (bei mindestens zwei Teilen) = 1 (½ Punkt), sonst 0; ganz leer = −1. */
+const nahe = (v, s, runden) => runden ? Math.abs(v - s) <= 0.011 : eq(v, s);
+function partEmpty(p, v) { return v == null || String(v).trim() === '' || (p.k === 'menge' && String(v).replace(/[|\s]/g, '') === ''); }
+function gradePart(p, v) {
+  if (partEmpty(p, v)) return null;
+  v = String(v);
+  if (p.k === 'wahl' || p.k === 'anzahl') return +v === p.ans;
+  if (p.k === 'num') { const x = parseNum(v); return !isNaN(x) && nahe(x, p.ans, p.runden); }
+  if (p.k === 'menge') {
+    if (v === '∅') return p.ans.length === 0;
+    const xs = v.split('|').map(s => s.trim()).filter(Boolean).map(parseNum);
+    if (xs.some(isNaN)) return false;
+    const u = xs.filter((x, i) => !xs.slice(0, i).some(y => nahe(x, y, p.runden)));   // doppelt eingetragen zählt einmal
+    return u.length === p.ans.length && p.ans.every(s => u.some(x => nahe(x, s, p.runden)));
+  }
+  return false;
+}
+function partResults(t, a) { return t.parts.map((p, i) => gradePart(p, a && a.v ? a.v[i] : null)); }
+function grade(t, a) {
+  if (!a || !a.v) return -1;
+  const r = partResults(t, a);
+  if (r.every(x => x === null)) return -1;
+  const ok = r.filter(x => x === true).length, k = r.length;
+  return ok === k ? 2 : (k >= 2 && ok === k - 1) ? 1 : 0;
+}
+const points = g => g === 2 ? 1 : g === 1 ? 0.5 : 0;
+const fmtPts = p => String(p).replace('.', ',');
+/* Note linear (Realschule): volle Punktzahl = 1,0, halbe Punktzahl = 3,5, null Punkte = 6,0; auf eine Dezimale gerundet */
+const noteFor = (pts, max = SLOTS.length) => Math.round((6 - 5 * pts / max) * 10 + 1e-9) / 10;
+const fmtNote = n => n.toFixed(1).replace('.', ',');
+
+/* Antwort lesbar machen (für Lehrerseite und Ergebnisanzeige) */
+const escH = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const NUMS = '①②③④';
+function partText(p, v) {
+  if (partEmpty(p, v)) return '—';
+  v = String(v);
+  if (p.k === 'wahl') return p.opts[+v] || '—';
+  if (p.k === 'anzahl') return ['keine Lösung', 'eine Lösung', 'zwei Lösungen'][+v] || '—';
+  if (p.k === 'num') return `${p.pre ? p.pre + ' ' : ''}${escH(v)}${p.post ? ' ' + p.post : ''}`;
+  if (v === '∅') return 'L = { }';
+  return `L = { ${v.split('|').map(s => s.trim()).filter(Boolean).map(escH).join(' ; ')} }`;
+}
+function partCorrect(p) {
+  if (p.k === 'wahl') return p.opts[p.ans];
+  if (p.k === 'anzahl') return ['keine Lösung', 'eine Lösung', 'zwei Lösungen'][p.ans];
+  if (p.k === 'num') return `${p.pre ? p.pre + ' ' : ''}${zf(p.ans)}${p.post ? ' ' + p.post : ''}`;
+  return Lm(p.ans);
+}
+function answerText(t, a) {
+  const r = partResults(t, a || {});
+  return t.parts.map((p, i) => `${t.parts.length > 1 ? NUMS[i] + ' ' : ''}${partText(p, a && a.v ? a.v[i] : null)}${r[i] === null ? '' : r[i] ? ' ✓' : ' ✗'}`).join('<br>');
+}
+function correctText(t) { return t.parts.map((p, i) => `${t.parts.length > 1 ? NUMS[i] + ' ' : ''}${partCorrect(p)}`).join('<br>'); }
+/* Was bei ½ fehlt */
+function halfTip(t, a) {
+  const r = partResults(t, a), i = r.findIndex(x => x !== true);
+  if (i < 0) return '';
+  const p = t.parts[i];
+  return p.weg ? 'Gerechnet hast du richtig – aber der Lösungsweg war nicht der geschickteste.' : p.k === 'wahl' ? 'Die Gleichung war nicht die passende.' : p.k === 'menge' ? 'Der Weg stimmt – aber die Lösungsmenge noch nicht.' : `Teil ${NUMS[i]} stimmt noch nicht.`;
+}
+
+/* ---------- Testcode: 4 Zufallsziffern + 1 Prüfziffer (fängt Tippfehler ab) ---------- */
+function codeCheckDigit(d4) { const w = [3, 7, 9, 1]; return String([...d4].reduce((s, c, i) => s + (+c) * w[i], 0) % 10); }
+function newTestCode() { const d = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); return d + codeCheckDigit(d); }
+function validCode(c) { return /^\d{5}$/.test(c) && codeCheckDigit(c.slice(0, 4)) === c[4]; }
+
+/* ---------- Schülernummer: 3 Ziffern, die letzte ist Prüfziffer ----------
+   Gültig, wenn (3·d1 + 7·d2 + d3) mod 10 = 0. Das ergibt 90 mögliche Nummern (genug für eine Klasse)
+   und fängt Zahlendreher und einzelne Tippfehler ab. Die Nummer verrät nichts über die Klassenliste. */
+function validNr(n) {
+  const s = String(n).trim();
+  if (!/^[1-9]\d\d$/.test(s)) return false;
+  return (3 * +s[0] + 7 * +s[1] + +s[2]) % 10 === 0;
+}
+const ALL_NRS = Array.from({ length: 900 }, (_, i) => i + 100).filter(validNr);
+function randomNrs(count) {
+  const pool = ALL_NRS.slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, Math.min(count, pool.length)).sort((a, b) => a - b);
+}
+
+/* ---------- Übungsstatistik (bleibt auf dem Schülergerät, bis sie per QR gezeigt wird) ----------
+   { dev, rounds, drills, tasks, correct, days: ['2026-10-18', …], minutes, last } */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function encPractice(p) {
+  if (!p) return '';
+  return [p.dev, p.rounds, p.drills, p.tasks, p.correct, p.days.length, Math.round(p.minutes), (p.last || '').replace(/-/g, '')].join('.');
+}
+function decPractice(s) {
+  if (!s) return null;
+  const [dev, rounds, drills, tasks, correct, days, minutes, last] = s.split('.');
+  return { dev, rounds: +rounds, drills: +drills, tasks: +tasks, correct: +correct, days: +days, minutes: +minutes,
+    last: last ? `${last.slice(0, 4)}-${last.slice(4, 6)}-${last.slice(6, 8)}` : '' };
+}
+
+/* ---------- Ergebnis-Übertragung per QR-Code ----------
+   Test:  GC1|code|nr|tabs|minuten|antworten|übung|prüfsumme  (die Lehrerseite bewertet anhand der Antworten selbst neu)
+   Übung: GU1|nr|übung|prüfsumme                               (Übungsnachweis, auch von einem anderen Gerät) */
+const SALT = 'Untersee-Gleichung';
+/* Stand der Aufgaben: bei jeder Änderung an Generatoren/SLOTS erhöhen (und ?v= in index.html/lehrer.html anpassen).
+   Steckt im Ergebnis-Code, damit die Lehrerseite merkt, wenn ein Schülergerät eine andere Fassung hatte. */
+const APPV = '20261130a';
+const sig = s => hash32(SALT + '|' + s).toString(36).toUpperCase().padStart(7, '0').slice(-5);
+function encAnswers(answers) {
+  const e = x => encodeURIComponent(String(x == null ? '' : x).trim()).replace(/!/g, '%21').replace(/~/g, '%7E');
+  return answers.map(a => !a || !a.v ? '' : a.v.map(e).join('~')).join('!');
+}
+function decAnswers(s) {
+  return s.split('!').map(x => x === '' ? null : { v: x.split('~').map(decodeURIComponent) });
+}
+function makePayload(code, nr, tabs, minutes, answers, practice) {
+  const body = ['GC1.' + APPV, code, nr, tabs, minutes, encAnswers(answers), encPractice(practice)].join('|');
+  return body + '|' + sig(body);
+}
+function makePracticePayload(nr, practice) {
+  const body = ['GU1', nr, encPractice(practice)].join('|');
+  return body + '|' + sig(body);
+}
+function parsePayload(txt) {
+  const p = String(txt).trim().split('|');
+  if (/^GC1(\.|$)/.test(p[0]) && p.length === 8) {
+    const body = p.slice(0, 7).join('|');
+    return { kind: 'test', version: p[0].split('.')[1] || '', code: p[1], nr: +p[2], tabs: +p[3], minutes: +p[4], answers: decAnswers(p[5]), practice: decPractice(p[6]), valid: sig(body) === p[7] };
+  }
+  if (p[0] === 'GU1' && p.length === 4) {
+    const body = p.slice(0, 3).join('|');
+    return { kind: 'practice', nr: +p[1], practice: decPractice(p[2]), valid: sig(body) === p[3] };
+  }
+  return null;
+}
+/* Kurzcode zum Abtippen (ohne Antworten und Übung): Nr-Bewertungen-Tabwechsel-Prüfsumme, z. B. 417-222120222202-0-K3F9A */
+function makeShortCode(code, nr, tabs, grades) {
+  const g = grades.map(x => Math.max(0, x)).join('');
+  return `${nr}-${g}-${tabs}-${sig(`S|${code}|${nr}|${g}|${tabs}`)}`;
+}
+function parseShortCode(txt, code) {
+  const m = String(txt).trim().toUpperCase().replace(/\s/g, '').match(new RegExp(`^(\\d{3})-([012]{${SLOTS.length}})-(\\d{1,3})-([0-9A-Z]{5})$`));
+  if (!m) return null;
+  const [, nr, g, tabs, s] = m;
+  return { nr: +nr, grades: [...g].map(Number), tabs: +tabs, valid: sig(`S|${code}|${+nr}|${g}|${+tabs}`) === s };
+}
