@@ -118,20 +118,20 @@ const G = {
     const c = a * k * k;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} ${MI} ${c} = 0`), parts: [wahlWeg(0), menge([-k, k])],
       hint: 'Stelle x² allein: erst die Zahl auf die andere Seite, dann durch die Zahl vor x² teilen. Denk an die negative Lösung.',
-      sol: [`${a}${X2('x')} ${MI} ${c} = 0${U('+ ' + c)}`, `${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+      sol: [`${a}${X2('x')} ${MI} ${c} = 0${U('+ ' + c)}`, `${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinGleich() {
     let a, k; do { a = R(2, 6); k = R(2, 9); } while (a * k * k > 250);
     const c = a * k * k;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} = ${c}`), parts: [wahlWeg(0), menge([-k, k])],
       hint: 'Teile durch die Zahl vor x² und ziehe dann die Wurzel. Denk an die negative Lösung.',
-      sol: [`${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+      sol: [`${a}${X2('x')} = ${c}${U(': ' + a)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinPlus() {
     const k = R(3, 12), c = R(2, 30);
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} + ${c} = ${c + k * k}`), parts: [wahlWeg(0), menge([-k, k])],
       hint: `Rechne zuerst ${MI} ${c} auf beiden Seiten. Dann die Wurzel ziehen.`,
-      sol: [`${X2('x')} + ${c} = ${c + k * k}${U(MI + ' ' + c)}`, `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+      sol: [`${X2('x')} + ${c} = ${c + k * k}${U(MI + ' ' + c)}`, `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   reinKeine() {   // nur Übung
     const a = R(2, 5), k = R(2, 6), c = a * k * k;
@@ -143,14 +143,14 @@ const G = {
     const kk = R(2, 9), k = kk / 10, q = kk * kk / 100;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${X2('x')} ${MI} ${fmt(q)} = 0`), parts: [wahlWeg(0), menge([-k, k])],
       hint: `Welche Zahl mal sich selbst ergibt ${fmt(q)}? Tipp: 0,${kk} · 0,${kk}.`,
-      sol: [`${X2('x')} ${MI} ${fmt(q)} = 0${U('+ ' + fmt(q))}`, `${X2('x')} = ${fmt(q)}`, `x = ${fmt(k)} oder x = ${MI}${fmt(k)}`, Lm([-k, k])] });
+      sol: [`${X2('x')} ${MI} ${fmt(q)} = 0${U('+ ' + fmt(q))}`, `${X2('x')} = ${fmt(q)}`, `Fall 1: x = ${fmt(k)}`, `Fall 2: x = ${MI}${fmt(k)}`, Lm([-k, k])] });
   },
 
   /* ===== II.1b Erst umformen, dann Wurzel ===== */
   klammerQ() {
     const p = R(1, 6) * sgn(), k = R(2, 9);
     return TQ({ title: 'Löse die Gleichung.', q: big(`(${KL(p)})<sup>2</sup> = ${k * k}`), parts: [wahlWeg(0), menge([k - p, -k - p])],
-      hint: `Lass die Klammer stehen und ziehe die Wurzel: ${KL(p)} = ${k} oder ${KL(p)} = ${MI}${k}.`,
+      hint: `Lass die Klammer stehen und ziehe die Wurzel. Zwei Fälle:<br>${KL(p)} = ${k}<br>${KL(p)} = ${MI}${k}`,
       sol: [`(${KL(p)})<sup>2</sup> = ${k * k}`, ...zweiFaelle(p, k), Lm([k - p, -k - p])] });
   },
   klammerFaktor() {
@@ -302,7 +302,7 @@ const G = {
     const d = (a - 1) * k * k + c;
     return TQ({ title: 'Löse die Gleichung.', q: big(`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}`), parts: [wahlWeg(0), menge([-k, k])],
       hint: 'Bring alle x² auf eine Seite und alle Zahlen auf die andere.',
-      sol: [`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}${U(MI + ' ' + X2('x'))}`, `${a - 1 === 1 ? '' : a - 1}${X2('x')} + ${c} = ${d}${U(MI + ' ' + c)}`, ...(a - 1 === 1 ? [] : [`${a - 1}${X2('x')} = ${d - c}${U(': ' + (a - 1))}`]), `${X2('x')} = ${k * k}`, `x = ${k} oder x = ${MI}${k}`, Lm([-k, k])] });
+      sol: [`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}${U(MI + ' ' + X2('x'))}`, `${a - 1 === 1 ? '' : a - 1}${X2('x')} + ${c} = ${d}${U(MI + ' ' + c)}`, ...(a - 1 === 1 ? [] : [`${a - 1}${X2('x')} = ${d - c}${U(': ' + (a - 1))}`]), `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
   nurWahl() {   // nur Übung: schnell sortieren wie der Stein-Sortierer (ohne Rechnen)
     const g = pick(['reinNull', 'reinGleich', 'reinPlus', 'klammerQ', 'nullX', 'nullGleich', 'binomRueck', 'binomForm', 'ergaenzNull', 'abcEins', 'abcHalb', 'ordBinom', 'ordAbc', 'ordNull']);
@@ -336,7 +336,7 @@ const G = {
   prozent() {
     const p = pick([10, 20, 25, 50, 75]), G0 = R(2, 15) * 20, W0 = G0 * p / 100;
     return TQ({ title: 'Wiederholung', q: `<p>Wie viel sind ${p} % von ${G0} €?</p>`, parts: [{ k: 'num', frage: 'Rechne.', ans: W0, post: '€' }],
-      hint: `${p} % heißt ${p} von 100. Rechne ${G0} € : 100 · ${p}.`, sol: [`1 % = ${G0} € : 100 = ${fmt(G0 / 100)} €`, `${p} % = ${fmt(G0 / 100)} € · ${p}`, `${p} % = ${fmt(W0)} €`] });
+      hint: `${p} % heißt ${p} von 100. Rechne ${G0} € : 100 · ${p}.`, sol: [`1 % = ${G0} € : 100`, `1 % = ${fmt(G0 / 100)} €`, `${p} % = ${fmt(G0 / 100)} € · ${p}`, `${p} % = ${fmt(W0)} €`] });
   },
 };
 
@@ -530,7 +530,7 @@ function decPractice(s) {
 const SALT = 'Untersee-Gleichung';
 /* Stand der Aufgaben: bei jeder Änderung an Generatoren/SLOTS erhöhen (und ?v= in index.html/lehrer.html anpassen).
    Steckt im Ergebnis-Code, damit die Lehrerseite merkt, wenn ein Schülergerät eine andere Fassung hatte. */
-const APPV = '20261130a';
+const APPV = '20261130b';
 const sig = s => hash32(SALT + '|' + s).toString(36).toUpperCase().padStart(7, '0').slice(-5);
 function encAnswers(answers) {
   const e = x => encodeURIComponent(String(x == null ? '' : x).trim()).replace(/!/g, '%21').replace(/~/g, '%7E');
