@@ -66,7 +66,7 @@ const zf = n => (n < 0 ? MI : '') + fmt(Math.abs(n));           // Zahl mit echt
 const sgn = () => pick([1, -1]);
 const big = s => `<div class="big">${s}</div>`;
 const KL = p => poly([1, 'x'], [p, '']);                          // x + p bzw. x − p
-const op = (n, was = '') => n < 0 ? `+ ${fmt(-n)}${was}` : `${MI} ${fmt(n)}${was}`;   // Umformung, die n wegschafft
+const op = (n, was = '') => { const z = Math.abs(n) === 1 && was ? '' : fmt(Math.abs(n)); return n < 0 ? `+ ${z}${was}` : `${MI} ${z}${was}`; };   // Umformung, die n wegschafft
 const U = s => `&nbsp;&nbsp;<span class="um">| ${s}</span>`;    // Umformungsangabe hinter der Zeile
 const Lm = arr => arr.length ? `L = { ${[...arr].sort((a, b) => a - b).map(zf).join(' ; ')} }` : 'L = { }';
 const xi = i => `x<sub>${i}</sub>`;
@@ -293,9 +293,9 @@ const G = {
   ordNull() {
     let m, n; do { m = R(1, 9) * sgn(); n = R(1, 9) * sgn(); } while (m === n);
     const b = m - n;
-    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [m, 'x'])} = ${zf(n)}x`), parts: [wahlWeg(1), menge([0, -b])],
+    return TQ({ title: 'Löse die Gleichung.', q: big(`${poly([1, X2('x')], [m, 'x'])} = ${glied(n, "x", true)}`), parts: [wahlWeg(1), menge([0, -b])],
       hint: 'Ordne zuerst: alles auf eine Seite, rechts steht 0. Welcher Stein fehlt dann?',
-      sol: [`${poly([1, X2('x')], [m, 'x'])} = ${zf(n)}x${U(op(n, 'x'))}`, `${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
+      sol: [`${poly([1, X2('x')], [m, 'x'])} = ${glied(n, "x", true)}${U(op(n, 'x'))}`, `${poly([1, X2('x')], [b, 'x'])} = 0`, `x · (${KL(b)}) = 0`, 'Fall 1: x = 0', `Fall 2: ${KL(b)} = 0${U(op(b))}`, `x = ${zf(-b)}`, Lm([0, -b])] });
   },
   ordWurzel() {   // nur Übung: 3x² + 2 = x² + 20
     let a, k, c; do { a = R(2, 4); k = R(2, 7); c = R(1, 12); } while ((a - 1) * k * k + c > 120);
@@ -530,7 +530,7 @@ function decPractice(s) {
 const SALT = 'Untersee-Gleichung';
 /* Stand der Aufgaben: bei jeder Änderung an Generatoren/SLOTS erhöhen (und ?v= in index.html/lehrer.html anpassen).
    Steckt im Ergebnis-Code, damit die Lehrerseite merkt, wenn ein Schülergerät eine andere Fassung hatte. */
-const APPV = '20261130b';
+const APPV = '20261130c';
 const sig = s => hash32(SALT + '|' + s).toString(36).toUpperCase().padStart(7, '0').slice(-5);
 function encAnswers(answers) {
   const e = x => encodeURIComponent(String(x == null ? '' : x).trim()).replace(/!/g, '%21').replace(/~/g, '%7E');
