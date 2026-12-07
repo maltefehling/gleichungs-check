@@ -502,17 +502,20 @@ function validCode(c) { return /^\d{5}$/.test(c) && codeCheckDigit(c.slice(0, 4)
 /* ---------- Schülernummer: 3 Ziffern, die letzte ist Prüfziffer ----------
    Gültig, wenn (3·d1 + 7·d2 + d3) mod 10 = 0. Das ergibt 90 mögliche Nummern (genug für eine Klasse)
    und fängt Zahlendreher und einzelne Tippfehler ab. Die Nummer verrät nichts über die Klassenliste. */
-function validNr(n) {
+function pruefNr(n) {   // nur zum ERZEUGEN neuer Nummern (26 · Platz · Prüfziffer)
   const s = String(n).trim();
-  if (/^[1-9]\d{4}$/.test(s)) return (3 * +s[0] + 7 * +s[1] + 3 * +s[2] + 7 * +s[3] + +s[4]) % 10 === 0;   // seit 7.12.2026 wie Flächen-Check Kl. 8: 26 · Platz · Prüfziffer
-  if (!/^[1-9]\d\d$/.test(s)) return false;                                                               // alte 3-stellige Nummern bleiben gültig
+  if (/^[1-9]\d{4}$/.test(s)) return (3 * +s[0] + 7 * +s[1] + 3 * +s[2] + 7 * +s[3] + +s[4]) % 10 === 0;
+  if (!/^[1-9]\d\d$/.test(s)) return false;
   return (3 * +s[0] + 7 * +s[1] + +s[2]) % 10 === 0;
 }
-const ALL_NRS = Array.from({ length: 900 }, (_, i) => i + 100).filter(validNr);
+/* Seit 7.12.2026 (Malte: „Schalte alle Nummern frei“): Beim Anmelden und Einsammeln gilt JEDE Nummer mit 3 bis 5 Ziffern,
+   auch ohne passende Prüfziffer. Tippfehler fängt die Rückfrage „Stimmt das?“ ab. */
+function validNr(n) { return /^[1-9]\d{2,4}$/.test(String(n).trim()); }
+const ALL_NRS = Array.from({ length: 900 }, (_, i) => i + 100).filter(pruefNr);
 /* Seit 7.12.2026 (Malte, wie Flächen-Check Kl. 8): Nummer = 26 (Schuljahr 26/27) · Platz in der NACH VORNAMEN sortierten Klassenliste (2 Ziffern) · Prüfziffer.
    Beispiel Platz 7 → 2607x. Ziffern 3 und 4 = Platz. Die Prüfziffer fängt Tippfehler ab. */
 const NR_JAHR = 26;
-const nrFuerPlatz = p => { const a = (NR_JAHR * 100 + p) * 10; for (let d = 0; d < 10; d++) if (validNr(a + d)) return a + d; };
+const nrFuerPlatz = p => { const a = (NR_JAHR * 100 + p) * 10; for (let d = 0; d < 10; d++) if (pruefNr(a + d)) return a + d; };
 const platzVonNr = n => n >= 10000 ? Math.floor(n / 10) % 100 : Math.floor(n / 10) - 10;
 function randomNrs(count) { return Array.from({ length: Math.min(count, 99) }, (_, i) => nrFuerPlatz(i + 1)); }
 
