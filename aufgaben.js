@@ -504,15 +504,17 @@ function validCode(c) { return /^\d{5}$/.test(c) && codeCheckDigit(c.slice(0, 4)
    und fängt Zahlendreher und einzelne Tippfehler ab. Die Nummer verrät nichts über die Klassenliste. */
 function validNr(n) {
   const s = String(n).trim();
-  if (!/^[1-9]\d\d$/.test(s)) return false;
+  if (/^[1-9]\d{4}$/.test(s)) return (3 * +s[0] + 7 * +s[1] + 3 * +s[2] + 7 * +s[3] + +s[4]) % 10 === 0;   // seit 7.12.2026 wie Flächen-Check Kl. 8: 26 · Platz · Prüfziffer
+  if (!/^[1-9]\d\d$/.test(s)) return false;                                                               // alte 3-stellige Nummern bleiben gültig
   return (3 * +s[0] + 7 * +s[1] + +s[2]) % 10 === 0;
 }
 const ALL_NRS = Array.from({ length: 900 }, (_, i) => i + 100).filter(validNr);
-function randomNrs(count) {
-  const pool = ALL_NRS.slice();
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return pool.slice(0, Math.min(count, pool.length)).sort((a, b) => a - b);
-}
+/* Seit 7.12.2026 (Malte, wie Flächen-Check Kl. 8): Nummer = 26 (Schuljahr 26/27) · Platz in der NACH VORNAMEN sortierten Klassenliste (2 Ziffern) · Prüfziffer.
+   Beispiel Platz 7 → 2607x. Ziffern 3 und 4 = Platz. Die Prüfziffer fängt Tippfehler ab. */
+const NR_JAHR = 26;
+const nrFuerPlatz = p => { const a = (NR_JAHR * 100 + p) * 10; for (let d = 0; d < 10; d++) if (validNr(a + d)) return a + d; };
+const platzVonNr = n => n >= 10000 ? Math.floor(n / 10) % 100 : Math.floor(n / 10) - 10;
+function randomNrs(count) { return Array.from({ length: Math.min(count, 99) }, (_, i) => nrFuerPlatz(i + 1)); }
 
 /* ---------- Übungsstatistik (bleibt auf dem Schülergerät, bis sie per QR gezeigt wird) ----------
    { dev, rounds, drills, tasks, correct, days: ['2026-10-18', …], minutes, last } */
@@ -563,13 +565,13 @@ function parsePayload(txt) {
   }
   return null;
 }
-/* Kurzcode zum Abtippen (ohne Antworten und Übung): Nr-Bewertungen-Tabwechsel-Prüfsumme, z. B. 417-222120222202-0-K3F9A */
+/* Kurzcode zum Abtippen (ohne Antworten und Übung): Nr-Bewertungen-Tabwechsel-Prüfsumme, z. B. 26073-222120222202-0-K3F9A */
 function makeShortCode(code, nr, tabs, grades) {
   const g = grades.map(x => Math.max(0, x)).join('');
   return `${nr}-${g}-${tabs}-${sig(`S|${code}|${nr}|${g}|${tabs}`)}`;
 }
 function parseShortCode(txt, code) {
-  const m = String(txt).trim().toUpperCase().replace(/\s/g, '').match(new RegExp(`^(\\d{3})-([012]{${SLOTS.length}})-(\\d{1,3})-([0-9A-Z]{5})$`));
+  const m = String(txt).trim().toUpperCase().replace(/\s/g, '').match(new RegExp(`^(\\d{3}|\\d{5})-([012]{${SLOTS.length}})-(\\d{1,3})-([0-9A-Z]{5})$`));
   if (!m) return null;
   const [, nr, g, tabs, s] = m;
   return { nr: +nr, grades: [...g].map(Number), tabs: +tabs, valid: sig(`S|${code}|${+nr}|${g}|${+tabs}`) === s };
