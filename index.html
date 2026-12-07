@@ -96,7 +96,7 @@
 </main>
 
 <script src="lib/qrcode.js"></script>
-<script src="aufgaben.js?v=20261207d"></script>
+<script src="aufgaben.js?v=20261207f"></script>
 <script>
 "use strict";
 const VIEWS = ['vHome', 'vPractice', 'vProbe', 'vLogin', 'vTest', 'vDone', 'vProof'];
@@ -392,7 +392,11 @@ function practiceSummary() {
    Nichts wird gespeichert – wer die Seite neu lädt, fängt mit neuen Aufgaben von vorne an. */
 let K = null;
 const kaLaeuft = () => K && !K.abgabe && !$('vProbe').classList.contains('hidden');
-const kaBeantwortet = i => answered(K.ans[i]) || K.gesehen[i];
+const kaBeantwortet = i => K.geprueft[i] || K.gesehen[i];   // seit 7.12.2026: zählt erst nach „Prüfen“
+/* Punkte zählen vom ERSTEN Prüfen (Malte 7.12.2026): danach darf man korrigieren, bekommt dafür aber keine Punkte mehr.
+   Rechnung vor dem ersten Prüfen angesehen = 0 Punkte; danach ist sie frei. Nicht geprüfte Aufgaben werden bei der Abgabe bewertet. */
+const kaErst = i => K.geprueft[i] ? K.erst[i] : K.ans[i];
+const kaPkt = i => K.gesehen[i] && !K.geprueft[i] ? 0 : probePunkte(K.tasks[i], kaErst(i), false);
 function probeIntro() {
   if (K && !K.abgabe) return renderProbe();
   K = null; show('vProbe');
@@ -403,8 +407,10 @@ function probeIntro() {
     <ul class="tight">
       <li>Plane etwa <b>45 Minuten</b> ein, wie in der echten Klassenarbeit. Der <b>Taschenrechner</b> ist erlaubt.</li>
       <li>Rechne im <b>Heft</b>, jeden Schritt in eine eigene Zeile. In die App tippst du nur das <b>Ergebnis</b>.</li>
-      <li>Du darfst dir einen <b>💡 Tipp</b> ansehen. Auch die <b>ausführliche Rechnung</b> darfst du ansehen – diese Aufgabe zählt dann aber <b>0 Punkte</b>.</li>
-      <li>Ob deine Antworten stimmen, siehst du erst nach dem <b>Abgeben</b>. Dann bekommst du deine <b>Note</b> und alle Rechenwege.</li>
+      <li>Nach jeder Aufgabe tippst du auf <b>Prüfen ✓</b>: Du siehst sofort, ob dein Ergebnis richtig ist. <b>Punkte gibt es nur für den ersten Versuch</b> – wie in der Klassenarbeit.</li>
+      <li>War es falsch, entscheidest du selbst: <b>korrigieren</b> und noch einmal prüfen (das bringt keine Punkte mehr, aber du lernst daraus) – oder gleich mit der nächsten Aufgabe <b>weitermachen</b>.</li>
+      <li>Du darfst dir einen <b>💡 Tipp</b> ansehen. Die <b>ausführliche Rechnung</b> kostet vor dem ersten Prüfen alle Punkte der Aufgabe, danach ist sie frei.</li>
+      <li>Am Ende gibst du ab und bekommst deine <b>Note</b>.</li>
       <li>Die echte Klassenarbeit hat dieselben Aufgabenarten, aber <b>andere Zahlen</b>. Jede Probeklassenarbeit ist neu – mach ruhig mehrere.</li>
     </ul>
     <p class="err" style="margin:.4rem 0">Wenn du die Seite neu lädst oder schließt, ist deine Probeklassenarbeit weg.</p>
@@ -412,54 +418,76 @@ function probeIntro() {
   $('kaStart').onclick = probeStart; $('kaBack').onclick = renderHome;
 }
 function probeStart() {
-  K = { tasks: probeKATasks(), i: 0, ans: [], gesehen: [], tipps: 0, abgabe: false, t0: Date.now() };
+  K = { tasks: probeKATasks(), i: 0, ans: [], erst: [], gesehen: [], geprueft: [], nochmal: [], tipps: 0, abgabe: false, t0: Date.now() };
   renderProbe();
 }
-function kaCapture() { if (K && !K.abgabe && $('kaCard').querySelector('.part')) K.ans[K.i] = readInputs($('kaCard')); }
+function kaCapture() { if (K && !K.abgabe && $('kaCard').querySelector('.part input:not(:disabled), .part .opt:not(:disabled)')) K.ans[K.i] = readInputs($('kaCard')); }
 function kaNavHtml() {
   return K.tasks.map((t, i) => {
     let cls = '';
-    if (K.abgabe) { const p = probePunkte(t, K.ans[i], K.gesehen[i]); cls = p >= t.pkt - 1e-9 ? 'r2' : p > 0 ? 'r1' : 'r0'; }
-    else if (kaBeantwortet(i)) cls = 'done';
+    if (K.abgabe || K.geprueft[i] || K.gesehen[i]) { const p = kaPkt(i); cls = p >= t.pkt - 1e-9 ? 'r2' : p > 0 ? 'r1' : 'r0'; }
     return `<button class="${cls} ${i === K.i ? 'cur' : ''}" data-i="${i}" aria-label="Aufgabe ${i + 1}">${i + 1}</button>`;
   }).join('');
 }
 function renderProbe() {
   show('vProbe');
-  const t = K.tasks[K.i], i = K.i, N = K.tasks.length;
+  const t = K.tasks[K.i], i = K.i, N = K.tasks.length, voll = t.pkt - 1e-9;
   $('kaBar').classList.remove('hidden');
   $('kaInfo').textContent = K.abgabe ? 'Probeklassenarbeit · Auswertung' : `Probeklassenarbeit · ⏱ ${Math.round((Date.now() - K.t0) / 60000)} min`;
-  $('kaCount').textContent = K.abgabe ? `Note ${fmtNote(K.note)}` : `${K.tasks.filter((x, j) => kaBeantwortet(j)).length} von ${N} beantwortet`;
+  $('kaCount').textContent = K.abgabe ? `Note ${fmtNote(K.note)}` : `${K.tasks.filter((x, j) => kaBeantwortet(j)).length} von ${N} geprüft`;
   $('kaSubmit').classList.toggle('hidden', K.abgabe);
-  $('kaNav').innerHTML = kaNavHtml();
-  $('kaNav').querySelectorAll('button').forEach(b => b.onclick = () => { kaCapture(); K.i = +b.dataset.i; renderProbe(); });
+  const navWire = () => { $('kaNav').innerHTML = kaNavHtml(); $('kaNav').querySelectorAll('button').forEach(b => b.onclick = () => { kaCapture(); K.i = +b.dataset.i; renderProbe(); }); };
+  navWire();
   const sol = `<div class="fb hint"><b>Ausführliche Rechnung</b> <span class="muted">(jeder Schritt in einer eigenen Zeile)</span><ol class="sol">${t.sol.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
-  let extra;
-  if (!K.abgabe) {
-    extra = `<div class="btns"><button id="kaTipp">💡 Tipp</button><button id="kaSol">${K.gesehen[i] ? 'Rechnung angesehen (0 Punkte)' : '📖 Ausführliche Rechnung zeigen (0 Punkte)'}</button></div>
-      <div id="kaFb">${K.gesehen[i] ? sol : ''}</div>`;
-  } else {
-    const p = probePunkte(t, K.ans[i], K.gesehen[i]);
-    extra = `<div class="fb ${p >= t.pkt - 1e-9 ? 'ok' : p > 0 ? 'hint' : 'bad'}"><b>${fmtPts(Math.round(p * 10) / 10)} von ${t.pkt} Punkten</b>${K.gesehen[i] ? ' – du hast dir die Rechnung angesehen.' : ''}<br>
-      Deine Eingabe: ${answered(K.ans[i]) ? answerText(t, K.ans[i]) : 'keine Antwort'}<br>Richtig: <b>${correctText(t)}</b></div>${sol}`;
+  const teileTxt = r => t.parts.length > 1 ? '<br>' + r.map((x, j) => `${NUMS[j]} ${x ? '✓ richtig' : '✗ falsch'}`).join(' &nbsp; ') : '';
+  const p = kaPkt(i), pTxt = `${fmtPts(Math.round(p * 10) / 10)} von ${t.pkt} Punkten`;
+  // Rückmeldung zum ersten Versuch (zählt für die Note)
+  const erstFb = () => K.gesehen[i] && !K.geprueft[i]
+    ? `<div class="fb bad"><b>Rechnung vor dem Prüfen angesehen</b> – 0 von ${t.pkt} Punkten.</div>`
+    : `<div class="fb ${p >= voll ? 'ok' : p > 0 ? 'hint' : 'bad'}"><b>${p >= voll ? '✅ Richtig!' : p > 0 ? '½ Teilweise richtig.' : '❌ Leider falsch.'}</b> ${pTxt}${p < voll ? teileTxt(partResults(t, kaErst(i) || {})) : ''}</div>`;
+  const zustand = K.abgabe ? 'aus' : K.gesehen[i] && !K.geprueft[i] ? 'gesehen' : !K.geprueft[i] ? 'offen' : (p >= voll || K.nochmal[i] === true) ? 'fertig' : 'korrektur';
+  let extra = '';
+  if (zustand === 'offen') {
+    extra = `<div class="btns"><button class="primary" id="kaPruef">Prüfen ✓</button><button id="kaTipp">💡 Tipp</button><button id="kaSol">📖 Ausführliche Rechnung zeigen (0 Punkte)</button></div><div id="kaFb"></div>`;
+  } else if (zustand === 'korrektur') {
+    const n = K.nochmal[i];
+    extra = `${erstFb()}
+      ${n === false ? '<div class="fb bad">Auch der neue Versuch stimmt noch nicht.' + teileTxt(partResults(t, K.ans[i] || {})) + '</div>' : ''}
+      <div class="fb warn" style="margin-top:8px">Du entscheidest: <b>Korrigiere</b> dein Ergebnis oben und prüfe noch einmal (dafür gibt es keine Punkte mehr) – oder mach mit der <b>nächsten Aufgabe</b> weiter.</div>
+      <div class="btns"><button id="kaPruef">Noch einmal prüfen ✓</button><button id="kaTipp">💡 Tipp</button><button id="kaSolFrei">📖 Ausführliche Rechnung zeigen</button></div><div id="kaFb"></div>`;
+  } else if (zustand === 'fertig' || zustand === 'gesehen') {
+    extra = `${erstFb()}${K.nochmal[i] === true && p < voll ? '<div class="fb ok">✅ Jetzt ist es richtig! Die Punkte zählen aber vom ersten Versuch.</div>' : ''}
+      ${zustand === 'gesehen' ? sol : `<div class="btns"><button id="kaSolFrei">📖 Ausführliche Rechnung zeigen</button></div><div id="kaFb"></div>`}`;
+  } else {   // Auswertung nach der Abgabe
+    extra = `${erstFb()}${p < voll ? `<div class="fb">Deine Eingabe${K.geprueft[i] ? ' (1. Versuch)' : ''}: ${answered(kaErst(i)) ? answerText(t, kaErst(i)) : 'keine Antwort'}<br>Richtig: <b>${correctText(t)}</b></div>` : ''}${sol}`;
   }
   extra += `<div class="btns">${i > 0 ? '<button id="kaPrev">← Zurück</button>' : ''}${i + 1 < N ? '<button class="primary" id="kaNext">Weiter →</button>' : K.abgabe ? '<button class="primary" id="kaNote">Zur Note →</button>' : '<button class="testbtn" id="kaEnd">Fertig → Abgeben</button>'}</div>`;
-  $('kaCard').innerHTML = taskHtml(t, `Aufgabe ${i + 1} · ${STERNE[t.niv]} · ${t.pkt} Punkte`, K.ans[i] || {}, extra);
+  const zeigeAns = zustand === 'aus' ? kaErst(i) : K.ans[i];
+  $('kaCard').innerHTML = taskHtml(t, `Aufgabe ${i + 1} · ${STERNE[t.niv]} · ${t.pkt} Punkte`, zeigeAns || {}, extra);
   $('kaCard').classList.remove('review');
   wireBegriffe($('kaCard'));
-  if (K.abgabe) { markParts($('kaCard'), t, K.ans[i] || {}); $('kaCard').querySelectorAll('input,.opt').forEach(x => x.disabled = true); }
-  else {
-    wireParts($('kaCard'), () => { kaCapture(); $('kaNav').innerHTML = kaNavHtml(); $('kaNav').querySelectorAll('button').forEach(b => b.onclick = () => { kaCapture(); K.i = +b.dataset.i; renderProbe(); });
-      $('kaCount').textContent = `${K.tasks.filter((x, j) => kaBeantwortet(j)).length} von ${N} beantwortet`; });
-    $('kaTipp').onclick = () => { K.tipps++; $('kaFb').innerHTML = hintHtml(t) + (K.gesehen[i] ? sol : ''); };
-    $('kaSol').onclick = () => {
-      if (K.gesehen[i]) return;
-      $('kaFb').innerHTML = `<div class="fb warn">Wenn du die Rechnung ansiehst, zählt diese Aufgabe <b>0 Punkte</b>. Trotzdem ansehen?
-        <div class="btns"><button class="danger" id="kaSolJa">Ja, Rechnung zeigen</button><button id="kaSolNein">Nein, selbst weiterrechnen</button></div></div>`;
-      $('kaSolJa').onclick = () => { kaCapture(); K.gesehen[i] = true; renderProbe(); };
-      $('kaSolNein').onclick = () => { $('kaFb').innerHTML = ''; };
+  if (zustand === 'offen' || zustand === 'korrektur') {
+    if (zustand === 'korrektur') markParts($('kaCard'), t, K.ans[i] || {});
+    wireParts($('kaCard'), () => { kaCapture(); $('kaCard').querySelectorAll('.part').forEach(el => el.classList.remove('pok', 'pbad')); });
+    $('kaPruef').onclick = () => {
+      kaCapture();
+      const r = partResults(t, K.ans[i] || {});
+      if (r.some(x => x === null)) { $('kaFb').innerHTML = `<div class="fb warn">Gib zuerst ${t.parts.length > 1 ? 'alle Teile' : 'dein Ergebnis'} ein${t.parts.length > 1 ? ` (es fehlt noch ${r.map((x, j) => x === null ? NUMS[j] : '').join(' ')})` : ''}. Keine Lösung? Tippe „keine Lösung“ an.</div>`; return; }
+      if (!K.geprueft[i]) { K.geprueft[i] = true; K.erst[i] = JSON.parse(JSON.stringify(K.ans[i])); }
+      else K.nochmal[i] = r.every(x => x === true);
+      renderProbe();
     };
+    $('kaTipp').onclick = () => { K.tipps++; $('kaFb').innerHTML = hintHtml(t); };
+  } else {
+    markParts($('kaCard'), t, zeigeAns || {}); $('kaCard').querySelectorAll('input,.opt').forEach(x => x.disabled = true);
   }
+  if ($('kaSol')) $('kaSol').onclick = () => {
+    $('kaFb').innerHTML = `<div class="fb warn">Wenn du die Rechnung jetzt ansiehst, zählt diese Aufgabe <b>0 Punkte</b>. Trotzdem ansehen?
+      <div class="btns"><button class="danger" id="kaSolJa">Ja, Rechnung zeigen</button><button id="kaSolNein">Nein, selbst weiterrechnen</button></div></div>`;
+    $('kaSolJa').onclick = () => { kaCapture(); K.gesehen[i] = true; renderProbe(); };
+    $('kaSolNein').onclick = () => { $('kaFb').innerHTML = ''; };
+  };
+  if ($('kaSolFrei')) $('kaSolFrei').onclick = () => { K.gesehen[i] = true; $('kaFb').innerHTML = sol; $('kaSolFrei').remove(); };
   if ($('kaPrev')) $('kaPrev').onclick = () => { kaCapture(); K.i--; renderProbe(); };
   if ($('kaNext')) $('kaNext').onclick = () => { kaCapture(); K.i++; renderProbe(); };
   if ($('kaEnd')) $('kaEnd').onclick = kaAskSubmit;
@@ -470,13 +498,13 @@ function kaAskSubmit() {
   const offen = K.tasks.map((t, i) => kaBeantwortet(i) ? null : i + 1).filter(Boolean);
   $('kaNav').innerHTML = '';
   $('kaCard').innerHTML = `<h2 style="margin-top:0">Probeklassenarbeit abgeben?</h2>
-    ${offen.length ? `<p class="err">Noch nicht beantwortet: Aufgabe ${offen.join(', ')}</p>` : '<p>Du hast alle Aufgaben beantwortet.</p>'}
+    ${offen.length ? `<p class="err">Noch nicht geprüft: Aufgabe ${offen.join(', ')}</p><p class="muted" style="margin-top:0"><small>Was du dort schon eingegeben hast, wird trotzdem bewertet.</small></p>` : '<p>Du hast alle Aufgaben geprüft.</p>'}
     <p>Nach dem Abgeben kannst du nichts mehr ändern. Dann siehst du deine Note und alle Rechenwege.</p>
     <div class="btns"><button class="testbtn" id="kaJa">Ja, abgeben</button><button id="kaNein">Nein, zurück</button></div>`;
   $('kaNein').onclick = renderProbe;
   $('kaJa').onclick = () => {
     K.abgabe = true; K.dauer = Math.max(1, Math.round((Date.now() - K.t0) / 60000));
-    K.pts = Math.round(K.tasks.reduce((s, t, i) => s + probePunkte(t, K.ans[i], K.gesehen[i]), 0) * 10) / 10;
+    K.pts = Math.round(K.tasks.reduce((s, t, i) => s + kaPkt(i), 0) * 10) / 10;
     K.note = noteFor(K.pts, PROBE_MAX);
     probeErgebnis();
   };
@@ -489,15 +517,15 @@ function probeErgebnis() {
   $('kaInfo').textContent = 'Probeklassenarbeit · Auswertung'; $('kaCount').textContent = `Note ${fmtNote(K.note)}`;
   K.i = -1; $('kaNav').innerHTML = kaNavHtml(); K.i = 0;
   $('kaNav').querySelectorAll('button').forEach(b => b.onclick = () => { K.i = +b.dataset.i; renderProbe(); });
-  const pk = K.tasks.map((t, i) => probePunkte(t, K.ans[i], K.gesehen[i]));
+  const pk = K.tasks.map((t, i) => kaPkt(i));
   const grades = K.tasks.map((t, i) => pk[i] >= t.pkt - 1e-9 ? 2 : pk[i] > 0 ? 1 : 0);
   const niv = [1, 2, 3].map(n => { const ix = K.tasks.map((t, i) => t.niv === n ? i : -1).filter(i => i >= 0);
     return `<tr><td>${STERNE[n]} ${['', 'leicht', 'mittel', 'schwer'][n]}</td><td>${fmtPts(Math.round(ix.reduce((s, i) => s + pk[i], 0) * 10) / 10)} von ${ix.length * PROBE_PKT[n]} Punkten</td></tr>`; }).join('');
-  const fehl = K.tasks.map((t, i) => grades[i] === 2 ? '' : `<li><a href="#" data-i="${i}">Aufgabe ${i + 1} (${STERNE[t.niv]})</a> <span class="muted">– ${fmtPts(Math.round(pk[i] * 10) / 10)} von ${t.pkt} Punkten${K.gesehen[i] ? ', Rechnung angesehen' : ''}</span></li>`).join('');
+  const fehl = K.tasks.map((t, i) => grades[i] === 2 ? '' : `<li><a href="#" data-i="${i}">Aufgabe ${i + 1} (${STERNE[t.niv]})</a> <span class="muted">– ${fmtPts(Math.round(pk[i] * 10) / 10)} von ${t.pkt} Punkten${K.gesehen[i] && !K.geprueft[i] ? ', Rechnung vor dem Prüfen angesehen' : ''}</span></li>`).join('');
   $('kaCard').innerHTML = `<div class="result">
       <div class="note">Deine Note wäre <b>${fmtNote(K.note)}</b></div>
       <div class="score">${fmtPts(K.pts)} / ${PROBE_MAX} Punkte</div>
-      <p class="muted"><small>Bearbeitungszeit: ${K.dauer} min · Tipps: ${K.tipps} · Rechnungen angesehen: ${K.gesehen.filter(Boolean).length}<br>
+      <p class="muted"><small>Bearbeitungszeit: ${K.dauer} min · Tipps: ${K.tipps} · Rechnungen vor dem Prüfen angesehen: ${K.gesehen.filter((g, i) => g && !K.geprueft[i]).length}<br>
       Notenschlüssel: volle Punktzahl = 1,0, die Hälfte der Punkte = 3,5 (gleichmäßig dazwischen). Teilpunkte gibt es, wenn ein Teil der Aufgabe stimmt.</small></p>
     </div>
     <table class="keylist" style="margin:8px 0;border-spacing:14px 4px;margin-left:-14px"><tbody>${niv}</tbody></table>
