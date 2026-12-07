@@ -114,6 +114,28 @@ function abcWeg(a, b, c, runden = false) {
     `L = { ${[x1, x2].sort((u, v) => u - v).map(r).join(' ; ')} }`]);
 }
 
+/* ---------- Flächenbilder (Skizzen, nicht maßstabsgetreu) ----------
+   Beschriftung mit weißer Kontur (paint-order), Erweiterung gelb, Bestand blau bzw. grün. */
+const SVGT = (x, y, t, anchor = 'middle', size = 15) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="700" fill="#1d2b36" stroke="#fff" stroke-width="4" paint-order="stroke" font-family="system-ui,sans-serif">${t}</text>`;
+const SVGR = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="#1d2b36" stroke-width="1.6" ${extra}/>`;
+const svgBox = inner => `<svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Skizze">${inner}<text x="236" y="196" text-anchor="end" font-size="9" fill="#6b7785" font-family="system-ui,sans-serif">nicht maßstabsgetreu</text></svg>`;
+function skizzePool(a, b) {   // Pool a × b oben links, um x nach rechts und unten verlängert
+  return svgBox(SVGR(48, 22, 182, 150, '#fde68a') + SVGR(48, 22, 135, 105, '#7cc4ea') +
+    `<line x1="183" y1="22" x2="183" y2="172" stroke="#1d2b36" stroke-dasharray="4 3"/><line x1="48" y1="127" x2="230" y2="127" stroke="#1d2b36" stroke-dasharray="4 3"/>` +
+    SVGT(115, 79, 'Pool') + SVGT(115, 17, `${b} m`) + SVGT(206, 17, 'x') + SVGT(42, 79, `${a} m`, 'end') + SVGT(42, 155, 'x', 'end') +
+    SVGT(206, 102, 'neu', 'middle', 12) + SVGT(115, 155, 'neu', 'middle', 12));
+}
+function skizzeRahmen(a, b) {   // Beet in der Mitte, Weg der Breite x rundherum
+  return svgBox(SVGR(20, 22, 200, 150, '#e7dcc4') + SVGR(55, 52, 130, 90, '#86c98a') +
+    SVGT(120, 104, 'Beet') + SVGT(120, 70, `${b} m`) + SVGT(178, 128, `${a} m`, 'end') +
+    SVGT(37, 102, 'x') + SVGT(203, 102, 'x') + SVGT(120, 43, 'x') + SVGT(120, 163, 'x') + SVGT(26, 40, 'Kiesweg', 'start', 11));
+}
+function skizzeZweiQ(d) {   // kleines Quadrat x, großes Quadrat x + d
+  return svgBox(SVGR(15, 85, 80, 80, '#86c98a') + SVGR(110, 40, 125, 125, '#7cc4ea') +
+    SVGT(55, 130, 'klein', 'middle', 12) + SVGT(172, 108, 'groß', 'middle', 12) +
+    SVGT(55, 80, 'x') + SVGT(172, 34, `x + ${d}`) + SVGT(10, 130, 'x', 'end'));
+}
+
 /* ---------- Aufgabengeneratoren ---------- */
 const G = {
   /* ===== II.1a Reinquadratische Gleichungen ===== */
@@ -336,6 +358,42 @@ const G = {
       sol: [richtig, `Fall 1: x + ${2 * r} = ${x + 2 * r}${U(MI + ' ' + 2 * r)}`, `x = ${x}`, `Fall 2: x + ${2 * r} = ${MI}${x + 2 * r}`, `Das ergibt eine negative Länge – passt nicht.`, `Das Feld hat die Seite ${x} m.`] });
   },
 
+  /* ===== Flächenaufgaben mit Flächenbild (7.12.2026, Malte: „wie S. 50 mit den Flächenbildern“) – eigene Kontexte und Zahlen =====
+     Nur in Übung und Probeklassenarbeit (practiceGens / PROBE_NIV), NICHT in SLOTS.gens: sonst ändern sich laufende Tests. */
+  poolErweitern() {
+    let a, b, x; do { a = R(3, 8); b = a + R(2, 6); x = R(1, 4); } while ((a + x) * (b + x) > 200);
+    const A = (a + x) * (b + x), c = a * b - A, s = a + b;
+    const richtig = `(${a} + x) · (${b} + x) = ${A}`, opts = shuffle([richtig, `${a} · ${b} + x = ${A}`, `(${a} + x) · ${b} = ${A}`, `2 · (${a} + x) + 2 · (${b} + x) = ${A}`]);
+    return TQ({ title: 'Flächenaufgabe', sketch: skizzePool(a, b), q: `<p>Frau Berger hat einen rechteckigen Pool: ${a}&nbsp;m breit und ${b}&nbsp;m lang. Sie will ihn vergrößern: Breite und Länge werden um <b>gleich viel</b> verlängert, nämlich um x Meter. Danach ist der Pool ${A}&nbsp;m² groß.</p>`,
+      parts: [{ k: 'wahl', frage: 'Wähle die Gleichung, die zum Pool passt.', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
+        { k: 'num', frage: 'Um wie viele Meter werden Breite und Länge verlängert?', pre: 'x =', post: 'm', ans: x }],
+      hint: ['Neue Breite: ' + a + '&nbsp;+&nbsp;x', 'Neue Länge: ' + b + '&nbsp;+&nbsp;x', 'Flächeninhalt = Breite · Länge', '① Multipliziere die Klammern aus.', '② Bring alles auf eine Seite.', 'Eine Länge ist nie negativ.'],
+      sol: [richtig, `${a * b} + ${a}x + ${b}x + ${X2('x')} = ${A}`, `${poly([1, X2('x')], [s, 'x'], [a * b, ''])} = ${A}${U(MI + ' ' + A)}`, `${poly([1, X2('x')], [s, 'x'], [c, ''])} = 0`,
+        ...abcWeg(1, s, c).slice(0, -1), `Nur ${x} ist eine Länge.`, `Breite und Länge werden um ${x} m verlängert.`] });
+  },
+  rahmenWeg() {
+    let a, b, x; do { a = R(4, 10); b = a + R(0, 6); x = R(1, 3); } while (4 * x * x + 2 * (a + b) * x > 160);
+    const P = 4 * x * x + 2 * (a + b) * x, B = 2 * (a + b);
+    const richtig = `(${a} + 2x) · (${b} + 2x) ${MI} ${a} · ${b} = ${P}`, opts = shuffle([richtig, `(${a} + x) · (${b} + x) ${MI} ${a} · ${b} = ${P}`, `(${a} + 2x) · (${b} + 2x) = ${P}`, `2 · (${a} + 2x) + 2 · (${b} + 2x) = ${P}`]);
+    return TQ({ title: 'Flächenaufgabe', sketch: skizzeRahmen(a, b), q: `<p>Ein rechteckiges Beet ist ${a}&nbsp;m breit und ${b}&nbsp;m lang. Rundherum soll ein gleich breiter Kiesweg angelegt werden. Für den Weg reicht Kies für genau ${P}&nbsp;m². Die Breite des Wegs heißt x.</p>`,
+      parts: [{ k: 'wahl', frage: 'Wähle die Gleichung, die zum Weg passt.', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
+        { k: 'num', frage: 'Wie breit wird der Weg?', pre: 'x =', post: 'm', ans: x }],
+      hint: ['Der Weg liegt auf beiden Seiten: Die ganze Breite ist ' + a + '&nbsp;+&nbsp;2x.', 'Weg = großes Rechteck − Beet', '① Multipliziere aus und fasse zusammen.', '② Bring alles auf eine Seite.', '③ abc-Formel mit a&nbsp;=&nbsp;4.', 'Eine Breite ist nie negativ.'],
+      sol: [richtig, `${a * b} + ${2 * a}x + ${2 * b}x + 4${X2('x')} ${MI} ${a * b} = ${P}`, `4${X2('x')} + ${B}x = ${P}${U(MI + ' ' + P)}`, `4${X2('x')} + ${B}x ${MI} ${P} = 0`,
+        ...abcWeg(4, B, -P).slice(0, -1), `Nur ${x} ist eine Breite.`, `Der Weg wird ${x} m breit.`] });
+  },
+  zweiQuadrate() {
+    let x, d; do { x = R(3, 10); d = R(1, 5); } while (x * x + (x + d) ** 2 > 250);
+    const A = x * x + (x + d) ** 2, c = d * d - A;
+    const richtig = `${X2('x')} + (x + ${d})<sup>2</sup> = ${A}`, opts = shuffle([richtig, `${X2('x')} + ${X2('x')} + ${d} = ${A}`, `(x + x + ${d})<sup>2</sup> = ${A}`, `x · (x + ${d}) = ${A}`]);
+    return TQ({ title: 'Flächenaufgabe', sketch: skizzeZweiQ(d), q: `<p>Zwei quadratische Beete liegen nebeneinander. Das große Beet hat eine ${d}&nbsp;m längere Seite als das kleine. Zusammen sind beide Beete ${A}&nbsp;m² groß. Die Seite des kleinen Beets heißt x.</p>`,
+      parts: [{ k: 'wahl', frage: 'Wähle die Gleichung, die zu den Beeten passt.', opts, ans: opts.indexOf(richtig) }, wahlWeg(3),
+        { k: 'num', frage: 'Wie lang ist eine Seite des kleinen Beets?', pre: 'x =', post: 'm', ans: x }],
+      hint: ['Kleines Beet: x · x', `Großes Beet: (x&nbsp;+&nbsp;${d}) · (x&nbsp;+&nbsp;${d})`, '① Löse die Klammer mit der binomischen Formel auf.', '② Fasse zusammen und bring alles auf eine Seite.', 'Eine Länge ist nie negativ.'],
+      sol: [richtig, `${X2('x')} + ${X2('x')} + ${2 * d}x + ${d * d} = ${A}`, `2${X2('x')} + ${2 * d}x + ${d * d} = ${A}${U(MI + ' ' + A)}`, `${poly([2, X2('x')], [2 * d, 'x'], [c, ''])} = 0`,
+        ...abcWeg(2, 2 * d, c).slice(0, -1), `Nur ${x} ist eine Länge.`, `Das kleine Beet hat die Seite ${x} m, das große ${x + d} m.`] });
+  },
+
   /* ===== Wiederholung (Klasse 7): Prozente ===== */
   prozent() {
     const p = pick([10, 20, 25, 50, 75]), G0 = R(2, 15) * 20, W0 = G0 * p / 100;
@@ -361,7 +419,7 @@ const SLOTS = [
   { area: 'II.3a Lösungsformel (abc-Formel)', name: 'abc-Formel', gens: ['abcEins', 'abcHalb'], practiceGens: ['abcEins', 'abcHalb', 'abcRund', 'abcMinus'] },
   { area: 'II.3b Anzahl der Lösungen', name: 'Diskriminante', gens: ['diskr'] },
   { area: 'II.3c Den richtigen Weg wählen', name: 'Erst ordnen, dann Weg wählen', gens: ['ordBinom', 'ordAbc', 'ordNull'], practiceGens: ['ordBinom', 'ordAbc', 'ordNull', 'ordWurzel', 'nurWahl', 'nurWahl'] },
-  { area: 'Gleichungen aufstellen: Flächen', name: 'Flächenaufgaben', gens: ['rechteck', 'quadratRand'] },
+  { area: 'Gleichungen aufstellen: Flächen', name: 'Flächenaufgaben', gens: ['rechteck', 'quadratRand'], practiceGens: ['rechteck', 'quadratRand', 'poolErweitern', 'rahmenWeg', 'zweiQuadrate'] },
   { area: 'Wiederholung: Prozente (Klasse 7)', name: 'Prozentwert', gens: ['prozent'], review: true }   // bei künftigen Tests hier ein anderes altes Thema eintragen
 ];
 /* Überschrift im Test und Probetest: das Thema verrät den Weg – deshalb nur „Quadratische Gleichungen“ (Kernkompetenz: Weg selbst erkennen) */
@@ -404,7 +462,7 @@ function rasterReport(tasks, grades, withButtons = false) {
 const PROBE_NIV = {
   1: ['reinNull', 'reinGleich', 'reinPlus', 'reinDez', 'klammerQ', 'nullX', 'nullFaktoren'],
   2: ['klammerFaktor', 'klammerPlus', 'reinKeine', 'nullGleich', 'binomRueck', 'binomNull', 'ergaenzNull', 'abcEins', 'abcHalb', 'diskr', 'ordNull', 'ordWurzel'],
-  3: ['ergaenzung', 'binomForm', 'abcRund', 'abcMinus', 'ordBinom', 'ordAbc', 'klammerKeine', 'rechteck', 'quadratRand']
+  3: ['ergaenzung', 'binomForm', 'abcRund', 'abcMinus', 'ordBinom', 'ordAbc', 'klammerKeine', 'rechteck', 'quadratRand', 'poolErweitern', 'rahmenWeg', 'zweiQuadrate']
 };
 const PROBE_ANZ = { 1: 3, 2: 5, 3: 2 }, PROBE_PKT = { 1: 2, 2: 3, 3: 4 }, STERNE = { 1: '★', 2: '★★', 3: '★★★' };
 const GEN_SLOT = {}; SLOTS.forEach((s, i) => [...s.gens, ...(s.practiceGens || [])].forEach(g => { if (!(g in GEN_SLOT)) GEN_SLOT[g] = i; }));
