@@ -397,6 +397,42 @@ function rasterReport(tasks, grades, withButtons = false) {
   return `<div class="rreport">${html}</div></div>`;
 }
 
+/* ---------- Probeklassenarbeit (Malte 7.12.2026, wie in der Physik-App) ----------
+   10 Aufgaben: 30 % einfach (★, 3 Aufgaben), 50 % mittel (★★, 5), 20 % schwer (★★★, 2) – jedes Mal neu gezogen, mit neuen Zahlen.
+   Die echte Klassenarbeit hat dieselben Aufgabentypen, aber andere Zahlen: Die Generatoren würfeln die Zahlen jedes Mal neu.
+   Nur Ergebnisfelder: Die Frage „Welcher Lösungsweg?“ entfällt (in der Klassenarbeit sieht man den Weg im Heft). */
+const PROBE_NIV = {
+  1: ['reinNull', 'reinGleich', 'reinPlus', 'reinDez', 'klammerQ', 'nullX', 'nullFaktoren'],
+  2: ['klammerFaktor', 'klammerPlus', 'reinKeine', 'nullGleich', 'binomRueck', 'binomNull', 'ergaenzNull', 'abcEins', 'abcHalb', 'diskr', 'ordNull', 'ordWurzel'],
+  3: ['ergaenzung', 'binomForm', 'abcRund', 'abcMinus', 'ordBinom', 'ordAbc', 'klammerKeine', 'rechteck', 'quadratRand']
+};
+const PROBE_ANZ = { 1: 3, 2: 5, 3: 2 }, PROBE_PKT = { 1: 2, 2: 3, 3: 4 }, STERNE = { 1: '★', 2: '★★', 3: '★★★' };
+const GEN_SLOT = {}; SLOTS.forEach((s, i) => [...s.gens, ...(s.practiceGens || [])].forEach(g => { if (!(g in GEN_SLOT)) GEN_SLOT[g] = i; }));
+GEN_SLOT.klammerKeine = 1; GEN_SLOT.ergaenzung = 4;
+function probeKATasks() {
+  rand = Math.random;
+  const out = [], themen = new Set();
+  for (const niv of [1, 2, 3]) {
+    // möglichst verschiedene Themen (Kompetenzraster-Zeilen), damit die Probe die ganze Breite abdeckt
+    const pool = shuffle(PROBE_NIV[niv].slice()), wahl = [];
+    for (const g of pool) if (wahl.length < PROBE_ANZ[niv] && !themen.has(GEN_SLOT[g])) { wahl.push(g); themen.add(GEN_SLOT[g]); }
+    for (const g of pool) if (wahl.length < PROBE_ANZ[niv] && !wahl.includes(g)) wahl.push(g);
+    wahl.forEach(g => {
+      const t = makeTask(g);
+      t.parts = t.parts.filter(p => !p.weg);
+      out.push(Object.assign(t, { slot: GEN_SLOT[g], niv, pkt: PROBE_PKT[niv] }));
+    });
+  }
+  return out;   // leicht → schwer wie in der Klassenarbeit
+}
+/* Punkte einer Probe-Aufgabe: anteilig nach richtigen Teilen; angesehene Lösung = 0 Punkte */
+function probePunkte(t, a, gesehen) {
+  if (gesehen) return 0;
+  const r = partResults(t, a);
+  return t.pkt * r.filter(x => x === true).length / r.length;
+}
+const PROBE_MAX = [1, 2, 3].reduce((s, n) => s + PROBE_ANZ[n] * PROBE_PKT[n], 0);
+
 /* Übung: echter Zufall. slotIdx = null → alle Plätze; sonst n Aufgaben eines Platzes */
 function practiceTasks(slotIdx = null, n = 5) {
   rand = Math.random;
