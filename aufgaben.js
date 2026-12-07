@@ -330,6 +330,24 @@ const G = {
       hint: ['① Bring alle x² auf die linke Seite.', '② Bring alle Zahlen auf die rechte Seite.', '③ Stelle x² allein und ziehe die Wurzel.'],
       sol: [`${a}${X2('x')} + ${c} = ${X2('x')} + ${d}${U(MI + ' ' + X2('x'))}`, `${a - 1 === 1 ? '' : a - 1}${X2('x')} + ${c} = ${d}${U(MI + ' ' + c)}`, ...(a - 1 === 1 ? [] : [`${a - 1}${X2('x')} = ${d - c}${U(': ' + (a - 1))}`]), `${X2('x')} = ${k * k}`, `Fall 1: x = ${k}`, `Fall 2: x = ${MI}${k}`, Lm([-k, k])] });
   },
+  /* ===== Nur Probeklassenarbeit (7.12.2026): Aufgabenarten der echten KA2, die es sonst nicht gibt ===== */
+  abcRundA() {   // ax² + bx + c = 0 mit a = 2…4, Lösungen runden (wie KA2 Aufgabe 6)
+    let a, b, c, D; do { a = R(2, 4); b = R(1, 7) * sgn(); c = -R(1, 9); D = b * b - 4 * a * c; } while (Number.isInteger(Math.sqrt(D)));
+    const w = Math.sqrt(D), r = v => Math.round(v * 100) / 100;
+    return TQ({ title: 'Löse mit der Lösungsformel (abc-Formel). Runde auf zwei Nachkommastellen.', q: big(`${poly([a, X2('x')], [b, 'x'], [c, ''])} = 0`),
+      parts: [wahlWeg(3), menge([r((-b + w) / (2 * a)), r((-b - w) / (2 * a))], true)],
+      hint: ['① Lies a, b und c ab. Das Minus gehört zur Zahl.', '② Rechne D&nbsp;=&nbsp;b²&nbsp;−&nbsp;4ac aus.', `③ Der Nenner ist 2&nbsp;·&nbsp;a&nbsp;=&nbsp;${2 * a}.`, 'Nimm den Taschenrechner für √D und runde erst am Schluss.'],
+      sol: abcWeg(a, b, c, true) });
+  },
+  ordKlammer() {   // (x + p)² = qx + r → erst Klammer auflösen und ordnen (wie KA2 Aufgabe 8)
+    let p, s, t, q, r; do { p = R(1, 5) * sgn(); s = R(1, 8) * sgn(); t = R(1, 8) * sgn(); q = 2 * p + s + t; r = p * p - s * t; } while (s === t || q === 0 || r === 0 || Math.abs(q) > 15);
+    const b = 2 * p - q, c = p * p - r;   // = −(s + t) und s · t
+    const rechts = poly([q, 'x'], [r, '']);
+    return TQ({ title: 'Bringe die Gleichung zuerst in die Form ax² + bx + c = 0. Löse sie dann.', q: big(`(${KL(p)})<sup>2</sup> = ${rechts}`), parts: [wahlWeg(3), menge([s, t])],
+      hint: ['① Löse die Klammer mit der binomischen Formel auf.', '② Bring alles auf die linke Seite. Rechts steht 0.', '③ Löse mit der abc-Formel (oder einem anderen Weg).'],
+      sol: [`(${KL(p)})<sup>2</sup> = ${rechts}`, `${poly([1, X2('x')], [2 * p, 'x'], [p * p, ''])} = ${rechts}${U(op(q, 'x'))}`,
+        `${poly([1, X2('x')], [b, 'x'], [p * p, ''])} = ${zf(r)}${U(op(r))}`, `${poly([1, X2('x')], [b, 'x'], [c, ''])} = 0`, ...abcWeg(1, b, c)] });
+  },
   nurWahl() {   // nur Übung: schnell sortieren wie der Stein-Sortierer (ohne Rechnen)
     const g = pick(['reinNull', 'reinGleich', 'reinPlus', 'klammerQ', 'nullX', 'nullGleich', 'binomRueck', 'binomForm', 'ergaenzNull', 'abcEins', 'abcHalb', 'ordBinom', 'ordAbc', 'ordNull']);
     const t = G[g](), w = t.parts[0];
@@ -359,7 +377,7 @@ const G = {
   },
 
   /* ===== Flächenaufgaben mit Flächenbild (7.12.2026, Malte: „wie S. 50 mit den Flächenbildern“) – eigene Kontexte und Zahlen =====
-     Nur in Übung und Probeklassenarbeit (practiceGens / PROBE_NIV), NICHT in SLOTS.gens: sonst ändern sich laufende Tests. */
+     Nur in Übung und Probeklassenarbeit (practiceGens / KA_TEILE), NICHT in SLOTS.gens: sonst ändern sich laufende Tests. */
   poolErweitern() {
     let a, b, x; do { a = R(3, 8); b = a + R(2, 6); x = R(1, 4); } while ((a + x) * (b + x) > 200);
     const A = (a + x) * (b + x), c = a * b - A, s = a + b;
@@ -456,32 +474,34 @@ function rasterReport(tasks, grades, withButtons = false) {
 }
 
 /* ---------- Probeklassenarbeit (Malte 7.12.2026, wie in der Physik-App) ----------
-   10 Aufgaben: 30 % einfach (★, 3 Aufgaben), 50 % mittel (★★, 5), 20 % schwer (★★★, 2) – jedes Mal neu gezogen, mit neuen Zahlen.
-   Die echte Klassenarbeit hat dieselben Aufgabentypen, aber andere Zahlen: Die Generatoren würfeln die Zahlen jedes Mal neu.
+   Aufbau wie die echte KA2: Teil A1 ohne Taschenrechner, Teil A2 mit Taschenrechner (siehe KA_TEILE).
    Nur Ergebnisfelder: Die Frage „Welcher Lösungsweg?“ entfällt (in der Klassenarbeit sieht man den Weg im Heft). */
-const PROBE_NIV = {
-  1: ['reinNull', 'reinGleich', 'reinPlus', 'reinDez', 'klammerQ', 'nullX', 'nullFaktoren'],
-  2: ['klammerFaktor', 'klammerPlus', 'reinKeine', 'nullGleich', 'binomRueck', 'binomNull', 'ergaenzNull', 'abcEins', 'abcHalb', 'diskr', 'ordNull', 'ordWurzel'],
-  3: ['ergaenzung', 'binomForm', 'abcRund', 'abcMinus', 'ordBinom', 'ordAbc', 'klammerKeine', 'rechteck', 'quadratRand', 'poolErweitern', 'rahmenWeg', 'zweiQuadrate']
-};
-const PROBE_ANZ = { 1: 3, 2: 5, 3: 2 }, PROBE_PKT = { 1: 2, 2: 3, 3: 4 }, STERNE = { 1: '★', 2: '★★', 3: '★★★' };
+const STERNE = { 1: '★', 2: '★★', 3: '★★★' };
 const GEN_SLOT = {}; SLOTS.forEach((s, i) => [...s.gens, ...(s.practiceGens || [])].forEach(g => { if (!(g in GEN_SLOT)) GEN_SLOT[g] = i; }));
 GEN_SLOT.klammerKeine = 1; GEN_SLOT.ergaenzung = 4;
-function probeKATasks() {
+/* Seit 7.12.2026 (Malte): Probe getrennt nach Teil A1 / Teil A2 – genau wie die echte KA2 aufgebaut (gleiche Aufgabenarten,
+   gleiche Punkte, gleiche Reihenfolge), aber jedes Mal neue Zahlen und leicht variierte Gleichungsformen („a|b“ = eine davon). */
+const KA_TEILE = {
+  A1: [['reinGleich|reinNull|reinPlus', 1, 1], ['reinKeine', 1, 1], ['klammerQ', 2, 1], ['nullFaktoren', 1, 1], ['nullX|nullX|nullGleich', 2, 2], ['binomNull', 2, 2]],
+  A2: [['ergaenzNull', 3, 2, 'Löse mit der quadratischen Ergänzung.'], ['abcRundA', 3, 2], ['diskr', 1, 2], ['diskr', 1, 2], ['ordKlammer', 3, 3], ['poolErweitern', 4, 3]],
+};
+GEN_SLOT.abcRundA = GEN_SLOT.abcRund; GEN_SLOT.ordKlammer = GEN_SLOT.ordAbc; RASTER.abcRundA = RASTER.abcRund; RASTER.ordKlammer = RASTER.ordAbc;
+const kaMax = teil => (teil === 'AB' ? ['A1', 'A2'] : [teil]).reduce((s, k) => s + KA_TEILE[k].reduce((u, x) => u + x[1], 0), 0);
+function probeKATasks(teil = 'AB') {
   rand = Math.random;
-  const out = [], themen = new Set();
-  for (const niv of [1, 2, 3]) {
-    // möglichst verschiedene Themen (Kompetenzraster-Zeilen), damit die Probe die ganze Breite abdeckt
-    const pool = shuffle(PROBE_NIV[niv].slice()), wahl = [];
-    for (const g of pool) if (wahl.length < PROBE_ANZ[niv] && !themen.has(GEN_SLOT[g])) { wahl.push(g); themen.add(GEN_SLOT[g]); }
-    for (const g of pool) if (wahl.length < PROBE_ANZ[niv] && !wahl.includes(g)) wahl.push(g);
-    wahl.forEach(g => {
-      const t = makeTask(g);
+  const out = [];
+  for (const k of teil === 'AB' ? ['A1', 'A2'] : [teil]) {
+    let diskrN = null;
+    for (const [gens, pkt, niv, auftrag] of KA_TEILE[k]) {
+      const g = pick(gens.split('|'));
+      let t; do { t = makeTask(g); } while (g === 'diskr' && diskrN !== null && t.parts[1].ans === diskrN);   // zwei verschiedene Fälle wie in der KA
+      if (g === 'diskr') diskrN = t.parts[1].ans;
       t.parts = t.parts.filter(p => !p.weg);
-      out.push(Object.assign(t, { slot: GEN_SLOT[g], niv, pkt: PROBE_PKT[niv] }));
-    });
+      if (auftrag) t.title = auftrag;
+      out.push(Object.assign(t, { slot: GEN_SLOT[g], niv, pkt, kaTeil: k }));
+    }
   }
-  return out;   // leicht → schwer wie in der Klassenarbeit
+  return out;
 }
 /* Punkte einer Probe-Aufgabe: anteilig nach richtigen Teilen; angesehene Lösung = 0 Punkte */
 function probePunkte(t, a, gesehen) {
@@ -489,7 +509,6 @@ function probePunkte(t, a, gesehen) {
   const r = partResults(t, a);
   return t.pkt * r.filter(x => x === true).length / r.length;
 }
-const PROBE_MAX = [1, 2, 3].reduce((s, n) => s + PROBE_ANZ[n] * PROBE_PKT[n], 0);
 
 /* Übung: echter Zufall. slotIdx = null → alle Plätze; sonst n Aufgaben eines Platzes */
 function practiceTasks(slotIdx = null, n = 5) {
